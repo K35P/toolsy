@@ -44,16 +44,17 @@ const MyFiles: React.FC = () => {
   };
 
   const handleDeleteFile = async (filePath: string) => {
-    if (window.confirm('Sei sicuro di voler eliminare questo file?')) {
-      try {
-        const success = await desktopApi.deleteConvertedFile(filePath);
-        if (success) {
-          // Ricarica la lista dei file
-          await loadFiles();
-        }
-      } catch (err) {
-        console.error('Errore nell\'eliminare il file:', err);
+    try {
+      const confirmed = await desktopApi.confirmDelete('Sei sicuro di voler eliminare questo file?');
+      if (!confirmed) return;
+
+      const success = await desktopApi.deleteConvertedFile(filePath);
+      if (success) {
+        // Ricarica la lista dei file
+        await loadFiles();
       }
+    } catch (err) {
+      console.error('Errore nell\'eliminare il file:', err);
     }
   };
 

@@ -4992,6 +4992,7 @@ version = "1.0.0"
 dependencies = [
  "dirs 6.0.0",
  "image",
+ "moxcms",
  "resvg",
  "serde",
  "serde_json",

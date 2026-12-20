@@ -1,6 +1,6 @@
 import { invoke, isTauri } from '@tauri-apps/api/core'
 import { getCurrentWindow } from '@tauri-apps/api/window'
-import { open } from '@tauri-apps/plugin-dialog'
+import { confirm, open } from '@tauri-apps/plugin-dialog'
 import { openUrl } from '@tauri-apps/plugin-opener'
 import type { AppSettings, ConvertedFileInfo, FolderPickerResult } from '../types/desktop-api'
 
@@ -94,6 +94,17 @@ export const desktopApi = {
   async openConvertedFile(filePath: string) {
     ensureDesktopRuntime()
     return invoke<void>('open_converted_file', { filePath })
+  },
+
+  // Use this instead of window.confirm, which is asynchronous (always truthy) inside Tauri.
+  async confirmDelete(message: string): Promise<boolean> {
+    ensureDesktopRuntime()
+    return confirm(message, {
+      title: 'Toolsy',
+      kind: 'warning',
+      okLabel: 'Elimina',
+      cancelLabel: 'Annulla',
+    })
   },
 
   async deleteConvertedFile(filePath: string) {

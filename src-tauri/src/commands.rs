@@ -5,7 +5,7 @@ use image::{
         jpeg::JpegEncoder,
         png::{CompressionType, FilterType, PngEncoder},
     },
-    DynamicImage, ImageEncoder,
+    DynamicImage, ImageDecoder, ImageEncoder, Limits,
 };
 use serde::{Deserialize, Serialize};
 use std::{
@@ -44,16 +44,25 @@ fn decode_input(path: &Path) -> Result<DynamicImage, String> {
             resvg::tiny_skia::Transform::default(),
             &mut pixmap.as_mut(),
         );
-        let image = image::RgbaImage::from_raw(size.width(), size.height(), pixmap.data().to_vec())
+        // tiny-skia stores premultiplied pixels, the image crate expects straight alpha.
+        let pixels = pixmap
+            .pixels()
+            .iter()
+            .flat_map(|pixel| {
+                let color = pixel.demultiply();
+                [color.red(), color.green(), color.blue(), color.alpha()]
+            })
+            .collect::<Vec<_>>();
+        let image = image::RgbaImage::from_raw(size.width(), size.height(), pixels)
             .ok_or("Impossibile leggere l'immagine rasterizzata")?;
         return Ok(DynamicImage::ImageRgba8(image));
     }
 
-    let decoded = image::ImageReader::open(path)
+    let reader = image::ImageReader::open(path)
         .map_err(|e| format!("Impossibile aprire l'immagine: {e}"))?
         .with_guessed_format()
-        .map_err(|e| e.to_string())?
-        .decode();
+        .map_err(|e| e.to_string())?;
+    let decoded = decode_to_srgb(reader);
 
     match decoded {
         Ok(image) => Ok(image),
@@ -71,6 +80,74 @@ fn decode_input(path: &Path) -> Result<DynamicImage, String> {
         }
         Err(error) => Err(format!("Formato immagine non leggibile: {error}")),
     }
+}
+
+fn decode_to_srgb(
+    reader: image::ImageReader<std::io::BufReader<fs::File>>,
+) -> image::ImageResult<DynamicImage> {
+    let mut decoder = reader.into_decoder()?;
+    // Same allocation guard that ImageReader::decode() applies.
+    let mut limits = Limits::default();
+    limits.reserve(decoder.total_bytes())?;
+    decoder.set_limits(limits)?;
+    // A broken profile is not a reason to refuse an otherwise readable image.
+    let profile = decoder.icc_profile().ok().flatten();
+    let image = DynamicImage::from_decoder(decoder)?;
+    Ok(match profile {
+        Some(profile) => convert_to_srgb(image, &profile),
+        None => image,
+    })
+}
+
+/// Output files carry no ICC profile, so wide-gamut pixels (e.g. Display P3 photos)
+/// must be converted to sRGB or their colors would shift.
+fn convert_to_srgb(image: DynamicImage, profile: &[u8]) -> DynamicImage {
+    use moxcms::{ColorProfile, DataColorSpace, Layout, TransformOptions};
+
+    let Ok(source) = ColorProfile::new_from_slice(profile) else {
+        return image;
+    };
+    // Decoders already expand CMYK to RGB, so only RGB profiles describe these pixels.
+    if source.color_space != DataColorSpace::Rgb {
+        return image;
+    }
+    let Ok(transform) = source.create_transform_8bit(
+        Layout::Rgba,
+        &ColorProfile::new_srgb(),
+        Layout::Rgba,
+        TransformOptions::default(),
+    ) else {
+        return image;
+    };
+    let has_alpha = image.color().has_alpha();
+    let input = image.to_rgba8();
+    let mut output = image::RgbaImage::new(input.width(), input.height());
+    if transform.transform(input.as_raw(), &mut output).is_err() {
+        return image;
+    }
+    let output = DynamicImage::ImageRgba8(output);
+    if has_alpha {
+        output
+    } else {
+        DynamicImage::ImageRgb8(output.into_rgb8())
+    }
+}
+
+/// Composites onto black, the background sharp used for formats without transparency.
+fn flatten_to_rgb(image: &DynamicImage) -> image::RgbImage {
+    if !image.color().has_alpha() {
+        return image.to_rgb8();
+    }
+    let rgba = image.to_rgba8();
+    image::RgbImage::from_fn(rgba.width(), rgba.height(), |x, y| {
+        let [r, g, b, a] = rgba.get_pixel(x, y).0;
+        let blend = |channel: u8| ((u16::from(channel) * u16::from(a) + 127) / 255) as u8;
+        image::Rgb([blend(r), blend(g), blend(b)])
+    })
+}
+
+fn has_transparency(image: &DynamicImage) -> bool {
+    image.color().has_alpha() && image.to_rgba8().pixels().any(|pixel| pixel.0[3] < 255)
 }
 
 fn decode_tiff_jpeg(path: &Path) -> Result<DynamicImage, String> {
@@ -130,6 +207,35 @@ fn encode_tiff_jpeg(path: &Path, image: &DynamicImage, quality: u8) -> Result<()
     Ok(())
 }
 
+/// JPEG-in-TIFF cannot hold transparency, so transparent images use lossless LZW.
+fn encode_tiff_rgba(path: &Path, image: &DynamicImage) -> Result<(), String> {
+    use tiff_core::{Compression, ExtraSample, PhotometricInterpretation, Predictor};
+    use tiff_writer::{ImageBuilder, TiffWriter, WriteOptions};
+
+    let rgba = image.to_rgba8();
+    let (width, height) = rgba.dimensions();
+    let rows_per_strip = height.clamp(1, 256);
+    let builder = ImageBuilder::new(width, height)
+        .sample_type::<u8>()
+        .samples_per_pixel(4)
+        .photometric(PhotometricInterpretation::Rgb)
+        .extra_samples(vec![ExtraSample::UnassociatedAlpha])
+        .compression(Compression::Lzw)
+        .predictor(Predictor::Horizontal)
+        .strips(rows_per_strip);
+    let file = fs::File::create(path).map_err(|e| e.to_string())?;
+    let mut writer = TiffWriter::new(file, WriteOptions::default()).map_err(|e| e.to_string())?;
+    let handle = writer.add_image(builder).map_err(|e| e.to_string())?;
+    let samples_per_strip = (width as usize) * (rows_per_strip as usize) * 4;
+    for (index, strip) in rgba.as_raw().chunks(samples_per_strip).enumerate() {
+        writer
+            .write_block(&handle, index, strip)
+            .map_err(|e| e.to_string())?;
+    }
+    writer.finish().map_err(|e| e.to_string())?;
+    Ok(())
+}
+
 fn encode_image(
     path: &Path,
     image: &DynamicImage,
@@ -138,7 +244,7 @@ fn encode_image(
 ) -> Result<(), String> {
     match format {
         "jpg" | "jpeg" => {
-            let rgb = image.to_rgb8();
+            let rgb = flatten_to_rgb(image);
             let file = fs::File::create(path).map_err(|e| e.to_string())?;
             let mut writer = BufWriter::new(file);
             JpegEncoder::new_with_quality(&mut writer, quality)
@@ -177,6 +283,7 @@ fn encode_image(
                 )
                 .map_err(|e| e.to_string())?;
         }
+        "tiff" if has_transparency(image) => encode_tiff_rgba(path, image)?,
         "tiff" => encode_tiff_jpeg(path, image, quality)?,
         _ => return Err(format!("Formato non supportato: {format}")),
     }
@@ -482,7 +589,7 @@ pub fn set_side_panel_state(
 #[cfg(test)]
 mod tests {
     use super::{decode_input, encode_image, encode_tiff_jpeg, path_is_within};
-    use image::{DynamicImage, GenericImageView, Rgb, RgbImage};
+    use image::{DynamicImage, GenericImageView, ImageEncoder, Rgb, RgbImage, Rgba, RgbaImage};
     use std::path::PathBuf;
 
     #[test]
@@ -590,6 +697,80 @@ mod tests {
         .unwrap();
         let error = decode_input(&path).unwrap_err();
         assert!(error.contains("100 megapixel"));
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    fn test_dir(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("toolsy-{name}-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    fn assert_close(actual: &[u8], expected: &[u8], tolerance: u8) {
+        assert!(
+            actual.len() == expected.len()
+                && actual
+                    .iter()
+                    .zip(expected)
+                    .all(|(a, b)| a.abs_diff(*b) <= tolerance),
+            "expected {expected:?}, got {actual:?}"
+        );
+    }
+
+    #[test]
+    fn semi_transparent_svg_keeps_its_color() {
+        let dir = test_dir("svg-alpha-test");
+        let path = dir.join("fixture.svg");
+        std::fs::write(
+            &path,
+            r##"<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"><rect width="4" height="4" fill="#ff0000" fill-opacity="0.5"/></svg>"##,
+        )
+        .unwrap();
+        let image = decode_input(&path).unwrap().to_rgba8();
+        assert_close(&image.get_pixel(1, 1).0, &[255, 0, 0, 128], 1);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn transparency_is_kept_or_flattened_onto_black() {
+        let dir = test_dir("alpha-test");
+        // Taller than one TIFF strip, to cover the multi-strip path.
+        let pixel = [200, 100, 50, 128];
+        let input = DynamicImage::ImageRgba8(RgbaImage::from_pixel(16, 300, Rgba(pixel)));
+
+        for format in ["png", "tiff"] {
+            let path = dir.join(format!("alpha.{format}"));
+            encode_image(&path, &input, format, 80).unwrap();
+            let decoded = decode_input(&path).unwrap().to_rgba8();
+            assert_eq!(decoded.dimensions(), (16, 300));
+            assert!(decoded.pixels().all(|p| p.0 == pixel), "{format} changed");
+        }
+
+        let path = dir.join("alpha.jpeg");
+        encode_image(&path, &input, "jpeg", 95).unwrap();
+        let decoded = decode_input(&path).unwrap().to_rgb8();
+        assert_close(&decoded.get_pixel(8, 8).0, &[100, 50, 25], 4);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn display_p3_input_is_converted_to_srgb() {
+        let dir = test_dir("icc-test");
+        let path = dir.join("p3.png");
+        let source = [200u8, 100, 50];
+        let image = RgbImage::from_pixel(8, 8, Rgb(source));
+        let mut encoder =
+            image::codecs::png::PngEncoder::new(std::fs::File::create(&path).unwrap());
+        encoder
+            .set_icc_profile(moxcms::ColorProfile::new_display_p3().encode().unwrap())
+            .unwrap();
+        encoder
+            .write_image(image.as_raw(), 8, 8, image::ExtendedColorType::Rgb8)
+            .unwrap();
+
+        // Display P3 (200, 100, 50) is (215, 93, 31) in sRGB.
+        let decoded = decode_input(&path).unwrap().to_rgb8();
+        assert_close(&decoded.get_pixel(4, 4).0, &[215, 93, 31], 2);
         std::fs::remove_dir_all(dir).unwrap();
     }
 }
