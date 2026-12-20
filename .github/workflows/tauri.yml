@@ -105,7 +105,17 @@ jobs:
       - name: Build desktop bundles
         env:
           TAURI_BUNDLER_DMG_IGNORE_CI: "true"
+        if: runner.os != 'Windows'
         run: pnpm tauri:build
+
+      - name: Build Windows bundles with dav1d.dll
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force src-tauri\vendor | Out-Null
+          Copy-Item -Force (Join-Path $env:VCPKG_INSTALLATION_ROOT "installed\x64-windows\bin\dav1d.dll") src-tauri\vendor\dav1d.dll
+          pnpm tauri build --config src-tauri/tauri.windows-bundle.conf.json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Verify macOS ad-hoc signature
         if: runner.os == 'macOS'
@@ -116,21 +126,22 @@ jobs:
           grep -q 'Identifier=com.k35p.toolsy' /tmp/codesign-info.txt
           grep -q 'Sealed Resources version=2' /tmp/codesign-info.txt
 
-      # Keep dav1d.dll next to the Windows executable for the uploaded artifact.
-      - name: Bundle Windows dav1d runtime DLL
+      # The executable links dav1d.dll at load time: without it the app cannot start.
+      - name: Verify Windows installers contain dav1d.dll
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          $dll = Join-Path $env:VCPKG_INSTALLATION_ROOT "installed\x64-windows\bin\dav1d.dll"
-          $targets = @(
-            "src-tauri\target\release",
-            "src-tauri\target\release\bundle\msi",
-            "src-tauri\target\release\bundle\nsis"
-          ) | Where-Object { Test-Path $_ }
-          foreach ($dir in $targets) {
-            Copy-Item -Force $dll (Join-Path $dir "dav1d.dll")
-            Write-Host "Copied dav1d.dll -> $dir"
-          }
+          $bundle = "src-tauri\target\release\bundle"
+          $msi = (Get-ChildItem "$bundle\msi\*.msi" | Select-Object -First 1).FullName
+          $out = Join-Path $env:RUNNER_TEMP "msi"
+          $process = Start-Process msiexec -ArgumentList "/a `"$msi`" /qn TARGETDIR=`"$out`"" -Wait -PassThru
+          if ($process.ExitCode -ne 0) { throw "msiexec failed: $($process.ExitCode)" }
+          $exe = Get-ChildItem $out -Recurse -Filter "toolsy.exe" | Select-Object -First 1
+          if (-not $exe) { throw "toolsy.exe not found in the MSI" }
+          if (-not (Test-Path (Join-Path $exe.DirectoryName "dav1d.dll"))) { throw "dav1d.dll is not next to toolsy.exe in the MSI" }
+          $setup = (Get-ChildItem "$bundle\nsis\*.exe" | Select-Object -First 1).FullName
+          $listing = 7z l $setup | Out-String
+          if ($listing -notmatch "(?m)\sdav1d\.dll\s*$") { throw "dav1d.dll missing from the NSIS installer:`n$listing" }
 
       - name: Upload bundles
         uses: actions/upload-artifact@v4
@@ -161,7 +172,7 @@ jobs:
           mkdir -p release-assets
           while IFS= read -r -d '' file; do
             case "$file" in
-              *.dmg|*.zip|*.msi|*.exe|*.deb|*.AppImage|*.rpm|*.dll) ;;
+              *.dmg|*.zip|*.msi|*.exe|*.deb|*.AppImage|*.rpm) ;;
               *) continue ;;
             esac
             relative="${file#artifacts/}"

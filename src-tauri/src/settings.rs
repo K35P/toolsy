@@ -25,6 +25,14 @@ impl Default for AppSettings {
 #[derive(Default)]
 pub struct SettingsStore(pub AppSettings);
 
+/// A damaged settings file must not block the app: fall back to the defaults.
+fn parse_settings(json: &str) -> AppSettings {
+    serde_json::from_str(json).unwrap_or_else(|error| {
+        eprintln!("Impostazioni non valide, uso i valori predefiniti: {error}");
+        AppSettings::default()
+    })
+}
+
 impl SettingsStore {
     fn path(app: &AppHandle) -> Result<PathBuf, String> {
         app.path()
@@ -36,16 +44,12 @@ impl SettingsStore {
     pub fn load(&mut self, app: &AppHandle) -> Result<(), String> {
         let path = Self::path(app)?;
         match fs::read_to_string(&path) {
-            Ok(json) => {
-                self.0 = serde_json::from_str(&json)
-                    .map_err(|e| format!("Impostazioni non valide: {e}"))?
-            }
+            Ok(json) => self.0 = parse_settings(&json),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
                 if let Some(config_dir) = dirs::config_dir() {
                     let legacy_path = config_dir.join("Toolsy").join("settings.json");
                     if let Ok(json) = fs::read_to_string(legacy_path) {
-                        self.0 = serde_json::from_str(&json)
-                            .map_err(|e| format!("Invalid legacy settings: {e}"))?;
+                        self.0 = parse_settings(&json);
                         self.save(app)?;
                     }
                 }
@@ -66,5 +70,28 @@ impl SettingsStore {
             fs::remove_file(&path).map_err(|e| e.to_string())?;
         }
         fs::rename(temp, path).map_err(|e| e.to_string())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::parse_settings;
+
+    #[test]
+    fn damaged_settings_fall_back_to_defaults() {
+        for json in ["", "{ not json", r#"{"sidePanelCollapsed": "wrong type"}"#] {
+            let settings = parse_settings(json);
+            assert_eq!(settings.language, "it");
+            assert_eq!(settings.output_path, "");
+            assert!(!settings.side_panel_collapsed);
+        }
+    }
+
+    #[test]
+    fn valid_settings_are_kept_and_missing_fields_use_defaults() {
+        let settings = parse_settings(r#"{"language": "en", "outputPath": "/tmp/out"}"#);
+        assert_eq!(settings.language, "en");
+        assert_eq!(settings.output_path, "/tmp/out");
+        assert_eq!(settings.theme, "light");
     }
 }

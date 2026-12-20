@@ -20,6 +20,15 @@ The format is inspired by [Keep a Changelog](https://keepachangelog.com/), and t
 
 - Desktop API adapter is Tauri-only (`src/api/desktop.ts`).
 
+### Fixed
+
+- Deleting a file in My Files now waits for the confirmation dialog.
+- Windows installers include `dav1d.dll`, which the app needs to start.
+- Semi-transparent SVG areas keep their color; transparent TIFF output keeps its alpha channel; JPEG output flattens transparency onto black.
+- Images with an embedded RGB color profile (e.g. Display P3) are converted to sRGB.
+- A damaged `settings.json` falls back to defaults instead of blocking the app.
+- Launching Toolsy again restores a minimized or hidden window.
+
 ### Removed
 
 - Electron main/preload process, `electron-builder`, `sharp`-based conversion path, and related Vite plugins.

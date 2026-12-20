@@ -14,7 +14,7 @@ Toolsy runs on your machine. Files never leave your computer for conversion — 
 | | Installer |
 |---|-----------|
 | **macOS** (Apple Silicon) | [`.dmg`](https://github.com/K35P/toolsy/releases/download/continuous/toolsy-macos-latest-Toolsy_1.0.0_aarch64.dmg) |
-| **Windows** | [Setup `.exe`](https://github.com/K35P/toolsy/releases/download/continuous/toolsy-windows-latest-Toolsy_1.0.0_x64-setup.exe) · [`.msi`](https://github.com/K35P/toolsy/releases/download/continuous/toolsy-windows-latest-Toolsy_1.0.0_x64_en-US.msi) · [`dav1d.dll`](https://github.com/K35P/toolsy/releases/download/continuous/toolsy-windows-latest-dav1d.dll) (keep next to the app if AVIF fails to load) |
+| **Windows** | [Setup `.exe`](https://github.com/K35P/toolsy/releases/download/continuous/toolsy-windows-latest-Toolsy_1.0.0_x64-setup.exe) · [`.msi`](https://github.com/K35P/toolsy/releases/download/continuous/toolsy-windows-latest-Toolsy_1.0.0_x64_en-US.msi) |
 | **Linux** | [`.AppImage`](https://github.com/K35P/toolsy/releases/download/continuous/toolsy-ubuntu-24.04-Toolsy_1.0.0_amd64.AppImage) · [`.deb`](https://github.com/K35P/toolsy/releases/download/continuous/toolsy-ubuntu-24.04-Toolsy_1.0.0_amd64.deb) · [`.rpm`](https://github.com/K35P/toolsy/releases/download/continuous/toolsy-ubuntu-24.04-Toolsy-1.0.0-1.x86_64.rpm) |
 
 More assets: **[continuous release](https://github.com/K35P/toolsy/releases/tag/continuous)**
@@ -52,7 +52,7 @@ Longer term, Toolsy aims to grow into a small toolkit for local file & image uti
 ## Features
 
 - **Image conversion** to JPEG, PNG, WebP, AVIF, and TIFF
-- **Quality control** for JPEG, WebP, AVIF, and TIFF (PNG stays lossless)
+- **Quality control** for JPEG, WebP, AVIF, and TIFF (PNG and TIFF with transparency stay lossless)
 - **SVG input** rasterized locally (rejected above a 100 megapixel safety limit)
 - **Native file / folder dialogs**
 - **My Files** — list, open, and delete converted outputs
@@ -109,7 +109,7 @@ See [CHANGELOG.md](CHANGELOG.md) for recent changes. Auto-update is **not** incl
 AVIF decoding uses **dav1d**:
 
 - **macOS / Linux:** `pkg-config`, Python, Meson, and Ninja (dav1d is built statically). NASM is needed for x86_64 Linux and Intel Mac builds.  
-- **Windows:** `pkg-config` and dav1d via vcpkg, e.g. `vcpkg install dav1d:x64-windows`
+- **Windows:** `pkg-config` and dav1d via vcpkg, e.g. `vcpkg install dav1d:x64-windows`. To build installers, copy `dav1d.dll` to `src-tauri/vendor/` and run `pnpm tauri build --config src-tauri/tauri.windows-bundle.conf.json`, so the DLL ships with the app.
 
 ---
 
