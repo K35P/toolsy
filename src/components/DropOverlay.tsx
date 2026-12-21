@@ -4,18 +4,28 @@ import { useLocation, useNavigate } from 'react-router'
 import { desktopApi } from '@/api/desktop'
 import { useCompressQueue } from '@/tools/compress'
 import { useConvertQueue } from '@/tools/convert'
+import { usePdf } from '@/tools/pdf'
 import { useResizeQueue } from '@/tools/resize'
+import { isPdf } from '@/utils/fileManager'
 
-/** Accepts files dropped anywhere in the window. Pages that are not tools hand them to the converter. */
+/**
+ * Accepts files dropped anywhere in the window. PDF files always go to their tool,
+ * and pages that are not tools hand images to the converter.
+ */
 export default function DropOverlay() {
   const convert = useConvertQueue()
   const compress = useCompressQueue()
   const resize = useResizeQueue()
+  const pdf = usePdf()
   const { pathname } = useLocation()
   const navigate = useNavigate()
   const [isDragging, setIsDragging] = useState(false)
 
   const handleDrop = (paths: string[]) => {
+    if (pathname === '/pdf' || paths.some(isPdf)) {
+      void pdf.addFiles(paths)
+      return void navigate('/pdf')
+    }
     if (pathname === '/compress') return compress.addFiles(paths)
     if (pathname === '/resize') return resize.addFiles(paths)
     convert.addFiles(paths)

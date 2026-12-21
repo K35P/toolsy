@@ -16,10 +16,12 @@
 
 </div>
 
-Drop your images, pick a format, convert. Toolsy is a free, open source desktop app for macOS, Windows and Linux: no uploads, no account, and it works offline.
+Convert, compress and resize images, and put PDF pages in order. Toolsy is a free, open source desktop app for macOS, Windows and Linux: no uploads, no account, and it works offline.
 
-| Drop images anywhere in the window | Browse what you converted |
+| Compress down to the size you need | Merge, reorder and split PDF pages |
 |:---:|:---:|
+| <img src=".github/assets/compress.webp" alt="Toolsy after compressing five images under 500 KB each" /> | <img src=".github/assets/pdf.webp" alt="PDF tool with the pages of a document and two pictures" /> |
+| **Drop images anywhere in the window** | **Browse what you created** |
 | <img src=".github/assets/start.webp" alt="Toolsy start screen with the drop area, format options and recent files" /> | <img src=".github/assets/my-files.webp" alt="My Files gallery with image thumbnails" /> |
 
 <sub>The interface is currently in Italian.</sub>
@@ -56,22 +58,23 @@ xattr -cr /Applications/Toolsy.app
 - **Batch conversion** to JPEG, PNG, WebP, AVIF and TIFF, by drag and drop or from the file dialog
 - **Compression** in the same format, by quality or down to a maximum size (lossless PNG included)
 - **Resizing** by pixels, percentage or ready-made social media sizes
+- **PDF pages**: merge PDFs and images, reorder, rotate, extract, split, or export pages as images
 - **Size change at a glance** for every image, and one click to try another format or quality
 - **Quality control** for JPEG, WebP, AVIF and TIFF (PNG and TIFF with transparency stay lossless)
 - **SVG input**, rasterized locally (up to 100 megapixels)
-- **My Files**, a gallery to search, open and delete converted images
+- **My Files**, a gallery to search, open and delete what you created
 - **Your own output folder** (default: `Desktop/Toolsy Conversions`)
 - **Remembers your choices**: last format and quality, output folder, sidebar state
 - **Keyboard shortcuts**: <kbd>⌘</kbd>/<kbd>Ctrl</kbd> + <kbd>O</kbd> to add images, <kbd>⌘</kbd>/<kbd>Ctrl</kbd> + <kbd>Enter</kbd> to convert
 
-Coming next: edit and PDF tools.
+Coming next: image editing.
 
 ### Supported formats
 
 | Direction | Formats |
 |-----------|---------|
-| **Input** | JPEG, PNG, WebP, AVIF, TIFF, SVG (static) |
-| **Output** | JPEG, PNG, WebP, AVIF, TIFF |
+| **Input** | JPEG, PNG, WebP, AVIF, TIFF, SVG (static), PDF (PDF tool only) |
+| **Output** | JPEG, PNG, WebP, AVIF, TIFF, PDF |
 
 ---
 
@@ -94,7 +97,7 @@ Toolsy is **evolving**. Core product flows (convert, files, settings, window con
 
 - Full smoke QA on Windows, Linux, and Intel Mac hardware
 - Distributable installers, code signing, and notarization
-- Broader file-tool features beyond images
+- More file tools
 
 See [CHANGELOG.md](CHANGELOG.md) for recent changes. Auto-update is **not** included in the current roadmap.
 

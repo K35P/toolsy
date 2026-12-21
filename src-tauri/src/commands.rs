@@ -149,7 +149,7 @@ fn flatten_to_rgb(image: &DynamicImage) -> image::RgbImage {
     })
 }
 
-fn has_transparency(image: &DynamicImage) -> bool {
+pub(crate) fn has_transparency(image: &DynamicImage) -> bool {
     image.color().has_alpha() && image.to_rgba8().pixels().any(|pixel| pixel.0[3] < 255)
 }
 

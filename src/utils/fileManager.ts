@@ -11,6 +11,14 @@ export const fileExtension = (path: string) => {
   return dot > 0 ? name.slice(dot + 1).toLowerCase() : ''
 }
 
+export const fileStem = (path: string) => {
+  const name = fileName(path)
+  const dot = name.lastIndexOf('.')
+  return dot > 0 ? name.slice(0, dot) : name
+}
+
+export const isPdf = (path: string) => fileExtension(path) === 'pdf'
+
 export const isSupportedImage = (path: string) => IMAGE_EXTENSIONS.includes(fileExtension(path))
 
 export const errorMessage = (error: unknown, fallback: string) =>

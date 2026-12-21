@@ -86,7 +86,7 @@ export default function MyFiles() {
             <p>Nessun file trovato per "{search.trim()}"</p>
           ) : (
             <>
-              <p>Le immagini che converti compariranno qui.</p>
+              <p>I file che crei compariranno qui.</p>
               <Link to="/" className="btn-primary">Converti un'immagine</Link>
             </>
           )}

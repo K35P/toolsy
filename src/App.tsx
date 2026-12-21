@@ -5,6 +5,7 @@ import TopBar from './components/TopBar'
 import Compress from './pages/Compress'
 import Convert from './pages/Convert'
 import MyFiles from './pages/MyFiles/MyFiles'
+import Pdf from './pages/Pdf/Pdf'
 import Resize from './pages/Resize'
 import Settings from './pages/Settings/Settings'
 
@@ -20,6 +21,7 @@ export default function App() {
               <Route path="/" element={<Convert />} />
               <Route path="/compress" element={<Compress />} />
               <Route path="/resize" element={<Resize />} />
+              <Route path="/pdf" element={<Pdf />} />
               <Route path="/files" element={<MyFiles />} />
               <Route path="/settings" element={<Settings />} />
               <Route path="*" element={<Navigate to="/" replace />} />

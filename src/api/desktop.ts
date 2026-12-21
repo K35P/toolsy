@@ -1,9 +1,10 @@
-import { invoke, isTauri } from '@tauri-apps/api/core'
+import { Channel, invoke, isTauri } from '@tauri-apps/api/core'
 import { getCurrentWebview } from '@tauri-apps/api/webview'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { confirm, open } from '@tauri-apps/plugin-dialog'
 import { openUrl } from '@tauri-apps/plugin-opener'
-import type { AppSettings, ConversionResult, ConvertedFileInfo, FolderPickerResult, ResizeTarget } from '../types/desktop-api'
+import type { PdfOptions, PdfPage } from '../tools/pdf'
+import type { AppSettings, ConversionResult, ConvertedFileInfo, FolderPickerResult, PdfOutput, ResizeTarget } from '../types/desktop-api'
 
 const tauriRuntime = isTauri()
 
@@ -102,6 +103,33 @@ export const desktopApi = {
   async getThumbnail(filePath: string): Promise<ArrayBuffer> {
     ensureDesktopRuntime()
     return invoke('image_thumbnail', { filePath })
+  },
+
+  /** Rejects when the file is damaged or protected by a password. */
+  async getPdfPageCount(filePath: string): Promise<number> {
+    ensureDesktopRuntime()
+    return invoke('pdf_page_count', { filePath })
+  },
+
+  /** PNG bytes of a small preview. */
+  async getPdfPagePreview(filePath: string, page: number): Promise<ArrayBuffer> {
+    ensureDesktopRuntime()
+    return invoke('pdf_page_preview', { filePath, page })
+  },
+
+  /** `onProgress` receives the number of pages done. */
+  async savePdf(
+    pages: PdfPage[],
+    { kind, format, dpi, name }: PdfOptions,
+    onProgress: (done: number) => void,
+  ): Promise<PdfOutput> {
+    ensureDesktopRuntime()
+    return invoke('save_pdf', {
+      pages,
+      name,
+      output: kind === 'images' ? { kind, format, dpi } : { kind },
+      onProgress: new Channel<number>(onProgress),
+    })
   },
 
   async openPath(filePath: string) {

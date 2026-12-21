@@ -24,6 +24,12 @@ export type ResizeTarget =
   | { mode: 'contain'; width: number | null; height: number | null; enlarge: boolean }
   | { mode: 'cover'; width: number; height: number }
 
+export interface PdfOutput {
+  /** The new file, or the folder that holds the new files. */
+  path: string
+  count: number
+}
+
 export interface FolderPickerResult {
   canceled: boolean
   filePaths: string[]
