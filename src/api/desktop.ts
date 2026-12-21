@@ -4,7 +4,16 @@ import { getCurrentWindow } from '@tauri-apps/api/window'
 import { confirm, open } from '@tauri-apps/plugin-dialog'
 import { openUrl } from '@tauri-apps/plugin-opener'
 import type { PdfOptions, PdfPage } from '../tools/pdf'
-import type { AppSettings, ConversionResult, ConvertedFileInfo, FolderPickerResult, PdfOutput, ResizeTarget } from '../types/desktop-api'
+import type {
+  AppSettings,
+  ConversionResult,
+  ConvertedFileInfo,
+  FolderPickerResult,
+  ImageEdits,
+  PdfOutput,
+  ResizeTarget,
+  WatermarkSource,
+} from '../types/desktop-api'
 
 const tauriRuntime = isTauri()
 
@@ -41,16 +50,16 @@ export const desktopApi = {
     return getCurrentWindow().close()
   },
 
-  async selectFiles(name: string, extensions: string[]): Promise<string[]> {
+  async selectFiles(name: string, extensions: string[], multiple = true): Promise<string[]> {
     ensureDesktopRuntime()
     const selected = await open({
-      multiple: true,
+      multiple,
       filters: [{
         name,
         extensions,
       }],
     })
-    return selected ?? []
+    return typeof selected === 'string' ? [selected] : (selected ?? [])
   },
 
   async onFileDrop({ onHover, onDrop }: {
@@ -97,6 +106,28 @@ export const desktopApi = {
   async resizeImage(filePath: string, target: ResizeTarget): Promise<ConversionResult> {
     ensureDesktopRuntime()
     return invoke('resize_image', { inputPath: filePath, target })
+  },
+
+  async editImage(filePath: string, edits: ImageEdits): Promise<ConversionResult> {
+    ensureDesktopRuntime()
+    return invoke('edit_image', { inputPath: filePath, edits })
+  },
+
+  /** Preview for the editor, with the size of the original image. */
+  async getEditPreview(filePath: string) {
+    ensureDesktopRuntime()
+    const response = await invoke<ArrayBuffer>('edit_preview', { filePath })
+    const header = new DataView(response)
+    return {
+      size: { width: header.getUint32(0, true), height: header.getUint32(4, true) },
+      bytes: response.slice(8),
+    }
+  },
+
+  /** PNG bytes of the watermark alone. */
+  async getWatermarkPreview(source: WatermarkSource): Promise<ArrayBuffer> {
+    ensureDesktopRuntime()
+    return invoke('watermark_preview', { source })
   },
 
   /** PNG bytes of a small preview. */

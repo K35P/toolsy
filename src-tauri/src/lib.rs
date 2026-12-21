@@ -1,5 +1,6 @@
 mod commands;
 mod compress;
+mod edit;
 mod pdf;
 mod resize;
 mod settings;
@@ -43,6 +44,9 @@ pub fn run() {
             commands::convert_image,
             compress::compress_image,
             resize::resize_image,
+            edit::edit_preview,
+            edit::watermark_preview,
+            edit::edit_image,
             pdf::pdf_page_count,
             pdf::pdf_page_preview,
             pdf::save_pdf,

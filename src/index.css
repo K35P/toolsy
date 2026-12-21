@@ -29,6 +29,11 @@
     -webkit-user-select: text;
   }
 
+  /* Browsers never shrink a fieldset below its content. */
+  fieldset {
+    min-width: 0;
+  }
+
   :focus-visible {
     @apply outline-none ring-2 ring-mint-500 ring-offset-2 ring-offset-[#f4f4f7];
   }
