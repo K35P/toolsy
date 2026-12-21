@@ -1,10 +1,11 @@
 mod commands;
 mod compress;
+mod pdf;
 mod resize;
 mod settings;
 
 use settings::SettingsStore;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use tauri::Manager;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -21,6 +22,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .manage(Mutex::new(SettingsStore::default()))
+        .manage(Arc::new(pdf::PdfCache::default()))
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                 #[cfg(target_os = "macos")]
@@ -41,6 +43,9 @@ pub fn run() {
             commands::convert_image,
             compress::compress_image,
             resize::resize_image,
+            pdf::pdf_page_count,
+            pdf::pdf_page_preview,
+            pdf::save_pdf,
             commands::image_thumbnail,
             commands::get_settings,
             commands::update_settings,

@@ -4,7 +4,7 @@ import { Link } from 'react-router'
 import { desktopApi } from '@/api/desktop'
 import Thumbnail from '@/components/Thumbnail'
 import type { ConvertedFileInfo } from '@/types/desktop-api'
-import { errorMessage, formatRelativeTime, isSupportedImage } from '@/utils/fileManager'
+import { errorMessage, formatRelativeTime, isPdf, isSupportedImage } from '@/utils/fileManager'
 
 export default function RecentStrip({ onError }: { onError: (message: string) => void }) {
   const [files, setFiles] = useState<ConvertedFileInfo[]>([])
@@ -13,7 +13,10 @@ export default function RecentStrip({ onError }: { onError: (message: string) =>
     let active = true
     desktopApi
       .getConvertedFiles()
-      .then((all) => active && setFiles(all.filter((file) => !file.isDirectory && isSupportedImage(file.name)).slice(0, 4)))
+      .then((all) => {
+        const previewable = all.filter(({ name, isDirectory }) => !isDirectory && (isSupportedImage(name) || isPdf(name)))
+        if (active) setFiles(previewable.slice(0, 4))
+      })
       .catch((error) => console.error('Errore nel caricare i file recenti:', error))
     return () => {
       active = false

@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react'
 import { desktopApi } from '@/api/desktop'
+import DropZone from '@/components/DropZone'
 import RunButton from '@/components/RunButton'
 import type { ImageQueue } from '@/tools/createImageQueue'
 import { errorMessage } from '@/utils/fileManager'
 import { useShortcuts } from '@/utils/platform'
-import DropZone from './DropZone'
 import FileList from './FileList'
 import RecentStrip from './RecentStrip'
 
@@ -49,7 +49,12 @@ export default function ImageTool<Options>({ title, action, formats, queue, chil
       <div className="flex min-h-0 flex-1 gap-5">
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           {items.length === 0 ? (
-            <DropZone formats={formats} onChoose={chooseFiles} />
+            <DropZone
+              title="Trascina qui le tue immagini"
+              subtitle={formats}
+              cards={['JPG', 'WEBP', 'PNG']}
+              onChoose={chooseFiles}
+            />
           ) : (
             <FileList queue={queue} onChoose={chooseFiles} />
           )}
