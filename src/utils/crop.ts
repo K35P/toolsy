@@ -50,7 +50,10 @@ export function resizeCrop(crop: Crop, handle: Handle, dx: number, dy: number, r
   let height = clamp(crop.height + dy * handle.y, MIN_SIDE, maxHeight)
   if (ratio !== null) {
     const relative = (ratio * image.height) / image.width
-    width = Math.min(Math.max(width, height * relative), maxWidth, maxHeight * relative)
+    // The side that changed the most leads.
+    const fromHeight = height * relative
+    if (Math.abs(fromHeight - crop.width) > Math.abs(width - crop.width)) width = fromHeight
+    width = Math.min(width, maxWidth, maxHeight * relative)
     height = width / relative
   }
   return {
