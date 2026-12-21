@@ -11,7 +11,7 @@ export default function Convert() {
   const isLossless = options.format === 'png'
 
   return (
-    <ImageTool title={t.convert.title} action={t.convert.run} actionMany={t.convert.runMany} formats={['JPEG', 'PNG', 'WebP', 'AVIF', 'TIFF', 'SVG']} queue={queue}>
+    <ImageTool title={t.convert.title} action={t.convert.run} actionMany={t.convert.runMany} formats={['JPEG', 'HEIC', 'PNG', 'WebP', 'AVIF', 'TIFF', 'SVG']} queue={queue}>
       <h2 className="mb-2.5 font-semibold">{t.convert.to}</h2>
       <ChoiceGroup
         name="format"

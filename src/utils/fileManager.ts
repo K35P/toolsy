@@ -1,7 +1,7 @@
 import { language, messages } from '@/i18n'
 import type { ConvertedFileInfo } from '@/types/desktop-api'
 
-export const RASTER_EXTENSIONS = ['jpg', 'jpeg', 'png', 'webp', 'avif', 'tiff', 'tif']
+export const RASTER_EXTENSIONS = ['jpg', 'jpeg', 'png', 'webp', 'avif', 'tiff', 'tif', 'heic', 'heif', 'hif']
 export const IMAGE_EXTENSIONS = [...RASTER_EXTENSIONS, 'svg']
 
 export const fileName = (path: string) => path.split(/[\\/]/).pop() ?? path

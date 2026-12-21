@@ -7,10 +7,11 @@ use image::{
     metadata::Orientation,
     DynamicImage, ImageDecoder, ImageEncoder, Limits,
 };
+use moxcms::{ColorProfile, DataColorSpace, Layout, TransformOptions};
 use serde::{Deserialize, Serialize};
 use std::{
     fs,
-    io::{Cursor, ErrorKind, Write},
+    io::{Cursor, ErrorKind, Read, Write},
     path::{Path, PathBuf},
     sync::Mutex,
     time::UNIX_EPOCH,
@@ -56,6 +57,15 @@ pub(crate) fn decode_input(path: &Path) -> Result<DynamicImage, String> {
         return Ok(DynamicImage::ImageRgba8(image));
     }
 
+    if has_heic_content(path).map_err(|e| format!("fileUnreadable: {e}"))? {
+        let data = fs::read(path).map_err(|e| format!("fileUnreadable: {e}"))?;
+        let (image, profile) = crate::heic::read(&data)?;
+        return Ok(match profile {
+            Some(profile) => convert_to_srgb(image, &profile),
+            None => image,
+        });
+    }
+
     let reader = image::ImageReader::open(path)
         .map_err(|e| format!("fileUnreadable: {e}"))?
         .with_guessed_format()
@@ -79,6 +89,29 @@ pub(crate) fn decode_input(path: &Path) -> Result<DynamicImage, String> {
     }
 }
 
+fn has_heic_content(path: &Path) -> std::io::Result<bool> {
+    // Enough for the list of brands, which comes first.
+    let mut start = Vec::new();
+    fs::File::open(path)?.take(256).read_to_end(&mut start)?;
+    Ok(crate::heic::is_heic(&start))
+}
+
+/// Format for the tools that keep the one of the input file. HEIC can only be read.
+pub(crate) fn kept_format(input: &Path, image: &DynamicImage) -> String {
+    match lowercase_extension(input).as_str() {
+        "heic" | "heif" | "hif" if has_transparency(image) => "png".into(),
+        "heic" | "heif" | "hif" => "jpg".into(),
+        extension => extension.into(),
+    }
+}
+
+pub(crate) fn lowercase_extension(path: &Path) -> String {
+    path.extension()
+        .and_then(|extension| extension.to_str())
+        .unwrap_or_default()
+        .to_ascii_lowercase()
+}
+
 fn decode_to_srgb(
     reader: image::ImageReader<std::io::BufReader<fs::File>>,
 ) -> image::ImageResult<DynamicImage> {
@@ -88,7 +121,11 @@ fn decode_to_srgb(
     limits.reserve(decoder.total_bytes())?;
     decoder.set_limits(limits)?;
     // A broken profile is not a reason to refuse an otherwise readable image.
-    let profile = decoder.icc_profile().ok().flatten();
+    let profile = decoder
+        .icc_profile()
+        .ok()
+        .flatten()
+        .and_then(|profile| ColorProfile::new_from_slice(&profile).ok());
     // Output files carry no EXIF data either, so the rotation must be applied to the pixels.
     let orientation = decoder.orientation().unwrap_or(Orientation::NoTransforms);
     let mut image = DynamicImage::from_decoder(decoder)?;
@@ -101,12 +138,7 @@ fn decode_to_srgb(
 
 /// Output files carry no ICC profile, so wide-gamut pixels (e.g. Display P3 photos)
 /// must be converted to sRGB or their colors would shift.
-fn convert_to_srgb(image: DynamicImage, profile: &[u8]) -> DynamicImage {
-    use moxcms::{ColorProfile, DataColorSpace, Layout, TransformOptions};
-
-    let Ok(source) = ColorProfile::new_from_slice(profile) else {
-        return image;
-    };
+fn convert_to_srgb(image: DynamicImage, source: &ColorProfile) -> DynamicImage {
     // Decoders already expand CMYK to RGB, so only RGB profiles describe these pixels.
     if source.color_space != DataColorSpace::Rgb {
         return image;

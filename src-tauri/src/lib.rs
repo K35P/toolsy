@@ -1,6 +1,7 @@
 mod commands;
 mod compress;
 mod edit;
+mod heic;
 mod metadata;
 mod pdf;
 mod resize;

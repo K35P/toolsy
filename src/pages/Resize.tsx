@@ -24,7 +24,7 @@ export default function Resize() {
   const preset = SIZE_PRESETS.findIndex((item) => item.width === width && item.height === height)
 
   return (
-    <ImageTool title={t.resize.title} action={t.resize.run} actionMany={t.resize.runMany} formats={['JPEG', 'PNG', 'WebP', 'AVIF', 'TIFF']} queue={queue}>
+    <ImageTool title={t.resize.title} action={t.resize.run} actionMany={t.resize.runMany} formats={['JPEG', 'HEIC', 'PNG', 'WebP', 'AVIF', 'TIFF']} queue={queue}>
       <h2 className="mb-2.5 font-semibold">{t.resize.by}</h2>
       <ChoiceGroup
         name="resize-mode"

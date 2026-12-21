@@ -79,7 +79,7 @@ const de: Messages = {
     maxSize: 'Maximalgröße',
     commonSizes: 'Gängige Größen',
     lossless: 'PNG-Dateien werden völlig verlustfrei komprimiert.',
-    qualityHint: 'Das Format bleibt gleich, Metadaten werden entfernt.',
+    qualityHint: 'Das Format bleibt gleich, nur HEIC wird zu JPEG. Metadaten werden entfernt.',
     sizeHint: 'Falls das nicht möglich ist, erhältst du die kleinste Datei.',
   },
   resize: {
