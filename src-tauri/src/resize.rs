@@ -11,7 +11,7 @@ use tauri::{AppHandle, State};
 
 const MAX_PIXELS: u64 = 100_000_000;
 /// High enough to hide the second encoding of lossy formats.
-const QUALITY: u8 = 90;
+pub(crate) const QUALITY: u8 = 90;
 
 #[derive(Clone, Copy, Deserialize)]
 #[serde(tag = "mode", rename_all = "camelCase")]
@@ -87,7 +87,10 @@ fn target_size((width, height): (u32, u32), target: Target) -> Result<(u32, u32)
 }
 
 /// Lanczos resampling. Different proportions are cut around the center, never stretched.
-fn scale(image: &DynamicImage, (width, height): (u32, u32)) -> Result<DynamicImage, String> {
+pub(crate) fn scale(
+    image: &DynamicImage,
+    (width, height): (u32, u32),
+) -> Result<DynamicImage, String> {
     let (source, mut output) = if image.color().has_alpha() {
         (
             DynamicImage::ImageRgba8(image.to_rgba8()),

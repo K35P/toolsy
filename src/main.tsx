@@ -5,24 +5,15 @@ import App from './App'
 import { GlobalProvider } from './context/GlobalContext'
 import { CompressProvider } from './tools/compress'
 import { ConvertProvider } from './tools/convert'
+import { EditProvider } from './tools/edit'
 import { PdfProvider } from './tools/pdf'
 import { ResizeProvider } from './tools/resize'
 import './index.css'
 
+const providers = [GlobalProvider, ConvertProvider, CompressProvider, ResizeProvider, EditProvider, PdfProvider, BrowserRouter]
+
 ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
   <React.StrictMode>
-    <GlobalProvider>
-      <ConvertProvider>
-        <CompressProvider>
-          <ResizeProvider>
-            <PdfProvider>
-              <BrowserRouter>
-                <App />
-              </BrowserRouter>
-            </PdfProvider>
-          </ResizeProvider>
-        </CompressProvider>
-      </ConvertProvider>
-    </GlobalProvider>
+    {providers.reduceRight((children, Provider) => <Provider>{children}</Provider>, <App />)}
   </React.StrictMode>,
 )
