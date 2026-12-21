@@ -1,234 +1,133 @@
-import React, { useState, useEffect } from 'react';
-import { 
-  FolderIcon, 
-  ArrowPathIcon, 
-  ExclamationTriangleIcon,
-  DocumentIcon
-} from '@heroicons/react/24/outline';
-import ConvertedFileItem from '../../components/ConvertedFileItem';
-import { ConvertedFile, sortFiles } from '../../utils/fileManager';
-import { desktopApi } from '../../api/desktop';
+import { FolderOpenIcon, MagnifyingGlassIcon, PhotoIcon, TrashIcon } from '@heroicons/react/24/outline'
+import { useEffect, useState } from 'react'
+import { Link } from 'react-router'
+import { desktopApi } from '@/api/desktop'
+import Thumbnail from '@/components/Thumbnail'
+import type { ConvertedFileInfo } from '@/types/desktop-api'
+import { errorMessage, formatFileSize, formatRelativeTime, sortFiles, type SortKey } from '@/utils/fileManager'
 
-const MyFiles: React.FC = () => {
-  const [files, setFiles] = useState<ConvertedFile[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [searchTerm, setSearchTerm] = useState('');
-  const [sortBy, setSortBy] = useState<'name' | 'size' | 'modified'>('modified');
-  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
+export default function MyFiles() {
+  const [files, setFiles] = useState<ConvertedFileInfo[] | null>(null)
+  const [error, setError] = useState('')
+  const [search, setSearch] = useState('')
+  const [sortBy, setSortBy] = useState<SortKey>('modified')
+
+  // Runs a desktop call and shows its failure instead of only logging it.
+  const run = async (action: () => Promise<unknown>, fallback: string) => {
+    setError('')
+    try {
+      await action()
+    } catch (actionError) {
+      setError(errorMessage(actionError, fallback))
+    }
+  }
 
   const loadFiles = async () => {
-    try {
-      setLoading(true);
-      setError(null);
-      const convertedFiles = await desktopApi.getConvertedFiles();
-      setFiles(convertedFiles);
-    } catch (err) {
-      setError('Errore nel caricare i file convertiti');
-      console.error('Errore nel caricare i file:', err);
-    } finally {
-      setLoading(false);
-    }
-  };
+    const all = await desktopApi.getConvertedFiles()
+    setFiles(all.filter((file) => !file.name.startsWith('.')))
+  }
 
   useEffect(() => {
-    loadFiles();
-  }, []);
+    // The folder can change outside the app, so reload when the window is used again.
+    const load = () => void run(loadFiles, 'Errore nel caricare i file convertiti.')
+    load()
+    window.addEventListener('focus', load)
+    return () => window.removeEventListener('focus', load)
+  }, [])
 
-  const handleOpenFile = async (filePath: string) => {
-    try {
-      await desktopApi.openConvertedFile(filePath);
-    } catch (err) {
-      console.error('Errore nell\'aprire il file:', err);
-    }
-  };
+  const deleteFile = (path: string) =>
+    run(async () => {
+      if (!(await desktopApi.confirmDelete('Sei sicuro di voler eliminare questo file?'))) return
+      await desktopApi.deleteConvertedFile(path)
+      await loadFiles()
+    }, "Errore nell'eliminare il file.")
 
-  const handleDeleteFile = async (filePath: string) => {
-    try {
-      const confirmed = await desktopApi.confirmDelete('Sei sicuro di voler eliminare questo file?');
-      if (!confirmed) return;
-
-      const success = await desktopApi.deleteConvertedFile(filePath);
-      if (success) {
-        // Ricarica la lista dei file
-        await loadFiles();
-      }
-    } catch (err) {
-      console.error('Errore nell\'eliminare il file:', err);
-    }
-  };
-
-  const filteredFiles = files.filter(file =>
-    file.name.toLowerCase().includes(searchTerm.toLowerCase())
-  );
-
-  const sortedFiles = sortFiles(filteredFiles, sortBy, sortOrder);
-
-  const openConversionsFolder = async () => {
-    try {
-      await desktopApi.openConversionsFolder();
-    } catch (err) {
-      console.error('Errore nell\'aprire la cartella:', err);
-    }
-  };
-
-  const toggleSortOrder = () => {
-    setSortOrder(prev => prev === 'asc' ? 'desc' : 'asc');
-  };
-
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center h-full">
-        <div className="text-center">
-          <ArrowPathIcon className="w-12 h-12 text-blue-500 animate-spin mx-auto mb-4" />
-          <p className="text-white text-lg">Caricamento file...</p>
-        </div>
-      </div>
-    );
-  }
-
-  if (error) {
-    return (
-      <div className="flex items-center justify-center h-full">
-        <div className="text-center">
-          <ExclamationTriangleIcon className="w-12 h-12 text-red-500 mx-auto mb-4" />
-          <p className="text-white text-lg mb-4">{error}</p>
-          <button
-            onClick={loadFiles}
-            className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
-          >
-            Riprova
-          </button>
-        </div>
-      </div>
-    );
-  }
+  const query = search.trim().toLowerCase()
+  const visible = sortFiles((files ?? []).filter((file) => file.name.toLowerCase().includes(query)), sortBy)
 
   return (
-    <div className="max-w-6xl mx-auto">
-      {/* Header */}
-      <div className="mb-8">
-        <div className="flex items-center justify-between mb-4">
-          <div>
-            <h1 className="text-3xl font-bold text-white mb-2">I Miei File</h1>
-            <p className="text-gray-400">
-              Cronologia dei file convertiti dalla cartella Toolsy Conversions
-            </p>
+    <div className="flex min-h-full flex-col pb-1">
+      <header className="mb-5 flex items-center justify-between gap-4">
+        <h1 className="page-title">
+          I miei file {files && files.length > 0 && <span className="font-normal text-muted">{files.length}</span>}
+        </h1>
+        <button onClick={() => run(desktopApi.openConversionsFolder, "Errore nell'aprire la cartella.")} className="btn-soft">
+          <FolderOpenIcon className="size-5" /> Apri cartella
+        </button>
+      </header>
+
+      {files && files.length > 0 && (
+        <div className="mb-4 flex gap-3">
+          <div className="relative flex-1">
+            <MagnifyingGlassIcon className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
+            <input
+              type="search"
+              aria-label="Cerca file"
+              placeholder="Cerca per nome…"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              className="field w-full pl-9"
+            />
           </div>
-          
-          <div className="flex items-center space-x-3">
-            <button
-              onClick={openConversionsFolder}
-              className="flex items-center space-x-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
-            >
-              <FolderIcon className="w-5 h-5" />
-              <span>Apri Cartella</span>
-            </button>
-            
-            <button
-              onClick={loadFiles}
-              className="p-2 text-gray-400 hover:text-white hover:bg-white/10 rounded-lg transition-colors"
-              title="Aggiorna"
-            >
-              <ArrowPathIcon className="w-5 h-5" />
-            </button>
-          </div>
+          <select aria-label="Ordina per" value={sortBy} onChange={(event) => setSortBy(event.target.value as SortKey)} className="field select">
+            <option value="modified">Più recenti</option>
+            <option value="name">Nome</option>
+            <option value="size">Più pesanti</option>
+          </select>
         </div>
+      )}
 
-        {/* Search and Sort Controls */}
-        <div className="flex flex-col gap-4">
-          {/* Search Bar */}
-          <div className="flex w-full">
-            <div className="relative flex-1 min-w-0">
-              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none z-10">
-                <DocumentIcon className="w-5 h-5 text-gray-400" />
-              </div>
-              <input
-                type="text"
-                placeholder="Cerca file..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full pl-10 pr-4 py-3 bg-white/10 border border-white/20 rounded-lg text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                style={{ boxSizing: 'border-box' }}
+      {error && <p role="alert" className="mb-4 px-1 text-red-700">{error}</p>}
+
+      {files && visible.length === 0 && (
+        <div className="grid flex-1 place-content-center justify-items-center gap-3 py-16 text-center text-muted">
+          <PhotoIcon className="size-12 opacity-40" />
+          {query ? (
+            <p>Nessun file trovato per "{search.trim()}"</p>
+          ) : (
+            <>
+              <p>Le immagini che converti compariranno qui.</p>
+              <Link to="/" className="btn-primary">Converti un'immagine</Link>
+            </>
+          )}
+        </div>
+      )}
+
+      <ul className="grid grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-4">
+        {visible.map((file) => (
+          <li key={file.path} className="group relative min-w-0">
+            <button
+              onClick={() => run(() => desktopApi.openConvertedFile(file.path), "Errore nell'aprire il file.")}
+              title={`Apri ${file.name}`}
+              className="card block w-full overflow-hidden p-1.5 text-left transition hover:-translate-y-0.5 hover:bg-white"
+            >
+              <Thumbnail
+                path={file.path}
+                version={file.modified.getTime()}
+                isDirectory={file.isDirectory}
+                className="aspect-[4/3] w-full rounded-[14px]"
               />
-            </div>
-          </div>
-
-          {/* Sort Controls */}
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <label className="text-sm text-gray-400 whitespace-nowrap">Ordina per:</label>
-              <select
-                value={sortBy}
-                onChange={(e) => setSortBy(e.target.value as 'name' | 'size' | 'modified')}
-                className="px-3 py-2 bg-white/10 border border-white/20 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
+              <span className="block px-2 pb-1.5 pt-2.5">
+                <span className="block truncate font-medium">{file.name}</span>
+                <span className="block truncate text-xs text-muted">
+                  {!file.isDirectory && `${formatFileSize(file.size)} · `}
+                  {formatRelativeTime(file.modified)}
+                </span>
+              </span>
+            </button>
+            {!file.isDirectory && (
+              <button
+                onClick={() => deleteFile(file.path)}
+                aria-label={`Elimina ${file.name}`}
+                title="Elimina"
+                className="absolute right-3 top-3 grid size-8 place-items-center rounded-lg bg-white/90 text-ink opacity-0 shadow transition hover:text-red-700 focus-visible:opacity-100 group-hover:opacity-100"
               >
-                <option value="modified">Data</option>
-                <option value="name">Nome</option>
-                <option value="size">Dimensione</option>
-              </select>
-            </div>
-            
-            <button
-              onClick={toggleSortOrder}
-              className="px-3 py-2 bg-white/10 border border-white/20 rounded-lg text-white hover:bg-white/20 transition-colors text-sm"
-              title={`Ordina ${sortOrder === 'asc' ? 'decrescente' : 'crescente'}`}
-            >
-              {sortOrder === 'asc' ? '↑' : '↓'}
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* Files List */}
-      <div className="space-y-4">
-        {sortedFiles.length === 0 ? (
-          <div className="text-center py-12">
-            {searchTerm ? (
-              <div>
-                <DocumentIcon className="w-16 h-16 text-gray-500 mx-auto mb-4" />
-                <p className="text-gray-400 text-lg">
-                  Nessun file trovato per "{searchTerm}"
-                </p>
-                <button
-                  onClick={() => setSearchTerm('')}
-                  className="mt-2 text-blue-400 hover:text-blue-300"
-                >
-                  Cancella ricerca
-                </button>
-              </div>
-            ) : (
-              <div>
-                <FolderIcon className="w-16 h-16 text-gray-500 mx-auto mb-4" />
-                <p className="text-gray-400 text-lg mb-2">
-                  Nessun file convertito trovato
-                </p>
-                <p className="text-gray-500">
-                  I file convertiti appariranno qui dopo aver utilizzato i convertitori
-                </p>
-              </div>
+                <TrashIcon className="size-4" />
+              </button>
             )}
-          </div>
-        ) : (
-          <>
-            <div className="text-sm text-gray-400 mb-4">
-              {sortedFiles.length} file trovato{sortedFiles.length !== 1 ? 'i' : ''}
-              {searchTerm && ` per "${searchTerm}"`}
-            </div>
-            
-            {sortedFiles.map((file, index) => (
-              <ConvertedFileItem
-                key={`${file.path}-${index}`}
-                file={file}
-                onOpen={handleOpenFile}
-                onDelete={handleDeleteFile}
-              />
-            ))}
-          </>
-        )}
-      </div>
+          </li>
+        ))}
+      </ul>
     </div>
-  );
-};
-
-export default MyFiles;
+  )
+}

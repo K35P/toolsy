@@ -20,6 +20,18 @@ The format is inspired by [Keep a Changelog](https://keepachangelog.com/), and t
 
 - Desktop API adapter is Tauri-only (`src/api/desktop.ts`).
 
+### Changed (interface)
+
+- New logo and app icon.
+- New light interface with a collapsible sidebar; tools that are not available yet are listed under "In arrivo".
+- Convert several images at once, from the file dialog or by dropping them anywhere in the window.
+- Each converted image shows how much its size changed, and can be converted again with other options.
+- The last format and quality are remembered. Shortcuts: Cmd/Ctrl+O to add files, Cmd/Ctrl+Enter to convert.
+- My Files is now a gallery with thumbnails.
+- Errors while saving the output folder or managing files are now shown.
+- The app no longer loads fonts from the internet.
+- Removed the language setting, which had no effect.
+
 ### Fixed
 
 - Deleting a file in My Files now waits for the confirmation dialog.

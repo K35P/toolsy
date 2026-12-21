@@ -1,101 +1,47 @@
-export interface ConvertedFile {
-  name: string;
-  path: string;
-  size: number;
-  modified: Date;
-  isDirectory: boolean;
+import type { ConvertedFileInfo } from '@/types/desktop-api'
+
+export const IMAGE_EXTENSIONS = ['jpg', 'jpeg', 'png', 'webp', 'avif', 'tiff', 'tif', 'svg']
+
+export const fileName = (path: string) => path.split(/[\\/]/).pop() ?? path
+
+export const fileExtension = (path: string) => {
+  const name = fileName(path)
+  const dot = name.lastIndexOf('.')
+  return dot > 0 ? name.slice(dot + 1).toLowerCase() : ''
 }
 
+export const isSupportedImage = (path: string) => IMAGE_EXTENSIONS.includes(fileExtension(path))
+
+export const errorMessage = (error: unknown, fallback: string) =>
+  typeof error === 'string' ? error : error instanceof Error ? error.message : fallback
+
 export const formatFileSize = (bytes: number): string => {
-  if (bytes === 0) return '0 B';
-  const k = 1024;
-  const sizes = ['B', 'KB', 'MB', 'GB'];
-  const i = Math.floor(Math.log(bytes) / Math.log(k));
-  return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
-};
+  if (bytes === 0) return '0 B'
+  const units = ['B', 'KB', 'MB', 'GB', 'TB']
+  const index = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1)
+  const value = bytes / 1024 ** index
+  return `${value.toLocaleString('it-IT', { maximumFractionDigits: 1 })} ${units[index]}`
+}
 
-export const formatDate = (date: Date): string => {
-  return date.toLocaleDateString('it-IT', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit'
-  });
-};
+export const formatRelativeTime = (date: Date): string => {
+  const minutes = Math.floor((Date.now() - date.getTime()) / 60_000)
+  if (minutes < 1) return 'adesso'
+  if (minutes < 60) return `${minutes} min fa`
+  const hours = Math.floor(minutes / 60)
+  if (hours < 24) return hours === 1 ? '1 ora fa' : `${hours} ore fa`
+  const days = Math.floor(hours / 24)
+  if (days < 7) return days === 1 ? 'ieri' : `${days} giorni fa`
+  return date.toLocaleDateString('it-IT')
+}
 
-export const getFileIcon = (fileName: string, isDirectory: boolean) => {
-  if (isDirectory) return 'folder';
-  
-  const ext = fileName.split('.').pop()?.toLowerCase();
-  switch (ext) {
-    case 'jpg':
-    case 'jpeg':
-    case 'png':
-    case 'gif':
-    case 'webp':
-    case 'svg':
-    case 'avif':
-      return 'image';
-    case 'mp4':
-    case 'avi':
-    case 'mov':
-    case 'mkv':
-    case 'webm':
-      return 'video';
-    case 'pdf':
-    case 'doc':
-    case 'docx':
-    case 'txt':
-    case 'rtf':
-      return 'document';
-    case 'mp3':
-    case 'wav':
-    case 'flac':
-    case 'aac':
-      return 'audio';
-    default:
-      return 'file';
-  }
-};
+export type SortKey = 'name' | 'size' | 'modified'
 
-export const getFileTypeColor = (fileType: string): string => {
-  switch (fileType) {
-    case 'image':
-      return 'text-green-500';
-    case 'video':
-      return 'text-purple-500';
-    case 'document':
-      return 'text-red-500';
-    case 'audio':
-      return 'text-yellow-500';
-    case 'folder':
-      return 'text-blue-500';
-    default:
-      return 'text-gray-500';
-  }
-};
-
-export const sortFiles = (files: ConvertedFile[], sortBy: 'name' | 'size' | 'modified' = 'modified', order: 'asc' | 'desc' = 'desc'): ConvertedFile[] => {
-  const sortedFiles = [...files];
-  
-  sortedFiles.sort((a, b) => {
-    let comparison = 0;
-    
-    switch (sortBy) {
-      case 'name':
-        comparison = a.name.localeCompare(b.name);
-        break;
-      case 'size':
-        comparison = a.size - b.size;
-        break;
-      case 'modified':
-        comparison = a.modified.getTime() - b.modified.getTime();
-        break;
-    }
-    
-    return order === 'asc' ? comparison : -comparison;
-  });
-  
-  return sortedFiles;
-};
+/** Names from A to Z, sizes and dates from the largest. */
+export const sortFiles = (files: ConvertedFileInfo[], sortBy: SortKey) => {
+  const compare = {
+    name: (a: ConvertedFileInfo, b: ConvertedFileInfo) => a.name.localeCompare(b.name),
+    size: (a: ConvertedFileInfo, b: ConvertedFileInfo) => b.size - a.size,
+    modified: (a: ConvertedFileInfo, b: ConvertedFileInfo) => b.modified.getTime() - a.modified.getTime(),
+  }[sortBy]
+  return [...files].sort(compare)
+}
