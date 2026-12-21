@@ -1,13 +1,28 @@
+<div align="center">
+
+<img src=".github/assets/icon.png" width="112" alt="Toolsy icon" />
+
 # Toolsy
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+**Convert your images in a couple of clicks. Everything stays on your computer.**
+
+[![Download](https://img.shields.io/github/v/release/K35P/toolsy?include_prereleases&label=download&color=12b886)](https://github.com/K35P/toolsy/releases/tag/continuous)
+[![License: MIT](https://img.shields.io/badge/License-MIT-0c0d10.svg)](LICENSE)
 [![Tauri](https://img.shields.io/badge/Tauri-2.x-24C8DB?logo=tauri&logoColor=white)](https://tauri.app/)
-[![pnpm](https://img.shields.io/badge/pnpm-11.25-F69220?logo=pnpm&logoColor=white)](https://pnpm.io/)
-[![Continuous build](https://img.shields.io/github/v/release/K35P/toolsy?include_prereleases&label=download)](https://github.com/K35P/toolsy/releases/tag/continuous)
 
-**Local-first desktop app for fast, private image conversions.**
+[Download](#download) · [Features](#features) · [Build from source](#getting-started) · [Changelog](CHANGELOG.md)
 
-Toolsy runs on your machine. Files never leave your computer for conversion — no cloud upload, no account required.
+<img src=".github/assets/convert.webp" width="100%" alt="Toolsy after converting five images to WebP, with the size saved on each one" />
+
+</div>
+
+Drop your images, pick a format, convert. Toolsy is a free, open source desktop app for macOS, Windows and Linux: no uploads, no account, and it works offline.
+
+| Drop images anywhere in the window | Browse what you converted |
+|:---:|:---:|
+| <img src=".github/assets/start.webp" alt="Toolsy start screen with the drop area, format options and recent files" /> | <img src=".github/assets/my-files.webp" alt="My Files gallery with image thumbnails" /> |
+
+<sub>The interface is currently in Italian.</sub>
 
 ## Download
 
@@ -36,29 +51,18 @@ xattr -cr /Applications/Toolsy.app
 
 ---
 
-## Why Toolsy?
-
-| Goal | What that means |
-|------|-----------------|
-| **Privacy** | Conversions happen locally. Nothing is sent to a remote API for processing. |
-| **Speed** | Native dialogs and a Rust image pipeline keep the UI responsive for everyday files. |
-| **Simplicity** | Pick a file, choose a format, convert. Browse results in **My Files**. |
-| **Ownership** | MIT-licensed. Self-hosted on your desktop — your settings, your output folder. |
-
-Longer term, Toolsy aims to grow into a small toolkit for local file & image utilities while staying lightweight and offline-first.
-
----
-
 ## Features
 
-- **Image conversion** to JPEG, PNG, WebP, AVIF, and TIFF
-- **Quality control** for JPEG, WebP, AVIF, and TIFF (PNG and TIFF with transparency stay lossless)
-- **SVG input** rasterized locally (rejected above a 100 megapixel safety limit)
-- **Native file / folder dialogs**
-- **My Files** — list, open, and delete converted outputs
-- **Custom output directory** (default: `Desktop/Toolsy Conversions`)
-- **Settings persistence** (language, output path, side panel state)
-- **Frameless desktop window** with platform-appropriate chrome
+- **Batch conversion** to JPEG, PNG, WebP, AVIF and TIFF, by drag and drop or from the file dialog
+- **Size change at a glance** for every image, and one click to try another format or quality
+- **Quality control** for JPEG, WebP, AVIF and TIFF (PNG and TIFF with transparency stay lossless)
+- **SVG input**, rasterized locally (up to 100 megapixels)
+- **My Files**, a gallery to search, open and delete converted images
+- **Your own output folder** (default: `Desktop/Toolsy Conversions`)
+- **Remembers your choices**: last format and quality, output folder, sidebar state
+- **Keyboard shortcuts**: <kbd>⌘</kbd>/<kbd>Ctrl</kbd> + <kbd>O</kbd> to add images, <kbd>⌘</kbd>/<kbd>Ctrl</kbd> + <kbd>Enter</kbd> to convert
+
+Coming next: compress, resize, edit and PDF tools.
 
 ### Supported formats
 
