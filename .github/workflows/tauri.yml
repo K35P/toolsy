@@ -70,15 +70,24 @@ jobs:
       # so tests/binaries can load it (STATUS_DLL_NOT_FOUND without this).
       # Do NOT use SYSTEM_DEPS_DAV1D_BUILD_INTERNAL here: dav1d-sys' internal
       # Meson build produces MinGW objects that fail to link with link.exe.
+      # pkgconf also comes from vcpkg: Chocolatey's pkgconfiglite downloads from
+      # SourceForge, whose outages broke the build.
       - name: Install Windows AVIF decoder dependency
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          choco install pkgconfiglite -y --no-progress
-          vcpkg install dav1d:x64-windows
+          vcpkg install dav1d:x64-windows pkgconf:x64-windows
+          if ($LASTEXITCODE -ne 0) { throw "vcpkg install failed: $LASTEXITCODE" }
           $root = $env:VCPKG_INSTALLATION_ROOT
           $pkgConfig = Join-Path $root "installed\x64-windows\lib\pkgconfig"
           $bin = Join-Path $root "installed\x64-windows\bin"
+          $pkgconfExe = Join-Path $root "installed\x64-windows\tools\pkgconf\pkgconf.exe"
+          if (-not (Test-Path $pkgconfExe)) { throw "pkgconf.exe not found at $pkgconfExe" }
+          # Run the same lookup dav1d-sys does, so a broken setup fails here and not in cargo.
+          $env:PKG_CONFIG_PATH = $pkgConfig
+          & $pkgconfExe --print-errors --libs --cflags dav1d
+          if ($LASTEXITCODE -ne 0) { throw "pkgconf cannot find dav1d in ${pkgConfig}: $LASTEXITCODE" }
+          "PKG_CONFIG=$pkgconfExe" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           "PKG_CONFIG_PATH=$pkgConfig" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           "PATH=$bin;$env:PATH" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           Get-ChildItem $bin -Filter "dav1d*.dll" | ForEach-Object { Write-Host "Found $($_.FullName)" }

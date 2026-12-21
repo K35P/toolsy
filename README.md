@@ -109,7 +109,7 @@ See [CHANGELOG.md](CHANGELOG.md) for recent changes. Auto-update is **not** incl
 AVIF decoding uses **dav1d**:
 
 - **macOS / Linux:** `pkg-config`, Python, Meson, and Ninja (dav1d is built statically). NASM is needed for x86_64 Linux and Intel Mac builds.  
-- **Windows:** `pkg-config` and dav1d via vcpkg, e.g. `vcpkg install dav1d:x64-windows`. To build installers, copy `dav1d.dll` to `src-tauri/vendor/` and run `pnpm tauri build --config src-tauri/tauri.windows-bundle.conf.json`, so the DLL ships with the app.
+- **Windows:** dav1d and pkgconf via vcpkg: `vcpkg install dav1d:x64-windows pkgconf:x64-windows`. Under vcpkg's `installed\x64-windows` folder, set `PKG_CONFIG` to `tools\pkgconf\pkgconf.exe` and `PKG_CONFIG_PATH` to `lib\pkgconfig`, and add `bin` to `PATH`. To build installers, copy `dav1d.dll` to `src-tauri/vendor/` and run `pnpm tauri build --config src-tauri/tauri.windows-bundle.conf.json`, so the DLL ships with the app.
 
 ---
 
