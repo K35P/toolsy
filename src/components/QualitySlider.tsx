@@ -1,3 +1,4 @@
+import { useMessages } from '@/i18n'
 import Slider from './Slider'
 
 interface QualitySliderProps {
@@ -9,12 +10,13 @@ interface QualitySliderProps {
 }
 
 export default function QualitySlider({ value, onChange, disabled = false, valueLabel }: QualitySliderProps) {
+  const t = useMessages()
   return (
     <div className={disabled ? 'opacity-40' : ''}>
-      <Slider label="Qualità" value={value} onChange={onChange} disabled={disabled} valueLabel={valueLabel} />
+      <Slider label={t.common.quality} value={value} onChange={onChange} disabled={disabled} valueLabel={valueLabel} />
       <div className="mt-1.5 flex justify-between text-xs text-muted">
-        <span>Più leggero</span>
-        <span>Più nitido</span>
+        <span>{t.common.lighter}</span>
+        <span>{t.common.sharper}</span>
       </div>
     </div>
   )

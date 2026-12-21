@@ -1,5 +1,6 @@
 import { createContext, useContext, useRef, useState, type ReactNode } from 'react'
 import { desktopApi } from '@/api/desktop'
+import { messages } from '@/i18n'
 import type { PdfOutput } from '@/types/desktop-api'
 import { errorMessage, fileName, fileStem, isPdf, isSupportedImage } from '@/utils/fileManager'
 
@@ -67,7 +68,7 @@ export function PdfProvider({ children }: { children: ReactNode }) {
     setLoadingCount((count) => count + 1)
     for (const path of paths) {
       try {
-        if (!isPdf(path) && !isSupportedImage(path)) throw new Error('Formato non supportato')
+        if (!isPdf(path) && !isSupportedImage(path)) throw 'formatUnsupported'
         const count = isPdf(path) ? await desktopApi.getPdfPageCount(path) : null
         const added = Array.from({ length: count ?? 1 }, (_, index): PdfPage => ({
           id: nextId.current++,
@@ -78,7 +79,7 @@ export function PdfProvider({ children }: { children: ReactNode }) {
         setPages((current) => [...current, ...added])
         setOptionsState((current) => ({ ...current, name: current.name || fileStem(path) }))
       } catch (error) {
-        problems.push(`${fileName(path)}: ${errorMessage(error, 'file non leggibile')}`)
+        problems.push(`${fileName(path)}: ${errorMessage(error, messages().errors.fileUnreadable)}`)
       }
     }
     setLoadingCount((count) => count - 1)
@@ -114,7 +115,7 @@ export function PdfProvider({ children }: { children: ReactNode }) {
     try {
       setOutput(await desktopApi.savePdf(pages, options, (done) => setProgress(done / pages.length)))
     } catch (error) {
-      setNotice(errorMessage(error, 'Impossibile creare il PDF.'))
+      setNotice(errorMessage(error, messages().errors.pdfNotCreated))
     }
     setProgress(null)
   }

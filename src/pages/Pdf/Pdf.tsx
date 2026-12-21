@@ -3,29 +3,26 @@ import { desktopApi } from '@/api/desktop'
 import ChoiceGroup from '@/components/ChoiceGroup'
 import DropZone from '@/components/DropZone'
 import RunButton from '@/components/RunButton'
+import { useMessages } from '@/i18n'
 import { usePdf, type PdfOptions } from '@/tools/pdf'
 import { errorMessage, IMAGE_EXTENSIONS } from '@/utils/fileManager'
 import { useShortcuts } from '@/utils/platform'
 import PageGrid from './PageGrid'
 
-const HINTS: Record<PdfOptions['kind'], string> = {
-  single: 'Tutte le pagine in un unico file. Segnalibri e campi compilabili non vengono mantenuti.',
-  pages: 'Un PDF per ogni pagina, in una nuova cartella.',
-  images: 'Un’immagine per ogni pagina, in una nuova cartella.',
-}
-
 export default function Pdf() {
+  const t = useMessages()
   const pdf = usePdf()
   const { pages, options, setOptions, progress, output, notice, setNotice } = pdf
+  const hint = { single: t.pdf.singleHint, pages: t.pdf.manyHint, images: t.pdf.imagesHint }[options.kind]
   const isEmpty = pages.length === 0 && !pdf.isLoading
   const isBusy = progress !== null
 
   const chooseFiles = async () => {
     try {
-      const paths = await desktopApi.selectFiles('PDF e immagini', ['pdf', ...IMAGE_EXTENSIONS])
+      const paths = await desktopApi.selectFiles(t.pdf.files, ['pdf', ...IMAGE_EXTENSIONS])
       if (paths.length > 0) await pdf.addFiles(paths)
     } catch (error) {
-      setNotice(errorMessage(error, 'Impossibile aprire la selezione dei file.'))
+      setNotice(errorMessage(error, t.failures.chooseFiles))
     }
   }
 
@@ -35,7 +32,7 @@ export default function Pdf() {
     output &&
     desktopApi
       .openConvertedFile(output.path)
-      .catch((error) => setNotice(errorMessage(error, 'Impossibile aprire il file.')))
+      .catch((error) => setNotice(errorMessage(error, t.failures.openFile)))
 
   return (
     <div className="flex h-full min-h-[520px] flex-col">
@@ -44,63 +41,63 @@ export default function Pdf() {
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           {isEmpty ? (
             <DropZone
-              title="Trascina qui PDF e immagini"
-              subtitle="Unisci, riordina, ruota, estrai o dividi le pagine"
+              title={t.pdf.dropFiles}
+              subtitle={t.pdf.subtitle}
               cards={['JPG', 'PDF', 'PNG']}
               onChoose={chooseFiles}
             />
           ) : (
-            <section aria-label="Pagine" className="card flex min-h-0 flex-1 flex-col overflow-hidden">
+            <section aria-label={t.pdf.pages} className="card flex min-h-0 flex-1 flex-col overflow-hidden">
               <div className="flex items-center gap-2 border-b border-line px-5 py-3">
                 <h2 className="flex-1 whitespace-nowrap font-semibold">
-                  {pdf.isLoading ? 'Apertura…' : pages.length === 1 ? '1 pagina' : `${pages.length} pagine`}
+                  {pdf.isLoading ? t.common.opening : t.pdf.pageCount(pages.length)}
                 </h2>
                 <button onClick={pdf.clear} disabled={isBusy || pdf.isLoading} className="btn px-3 py-1.5 text-muted enabled:hover:text-ink">
-                  Svuota
+                  {t.common.clear}
                 </button>
                 <button
                   onClick={() => pdf.rotatePages(pages.map((page) => page.id))}
                   disabled={isBusy}
-                  title="Ruota tutte le pagine"
+                  title={t.pdf.rotateAll}
                   className="btn-soft px-3 py-1.5"
                 >
-                  <ArrowUturnRightIcon className="size-4" /> Ruota
+                  <ArrowUturnRightIcon className="size-4" /> {t.common.rotate}
                 </button>
                 <button onClick={chooseFiles} disabled={isBusy} className="btn-soft px-3 py-1.5">
-                  <PlusIcon className="size-4" /> Aggiungi
+                  <PlusIcon className="size-4" /> {t.common.add}
                 </button>
               </div>
               <PageGrid />
             </section>
           )}
           {notice && (
-            <p role="alert" className="mt-3 max-h-24 overflow-y-auto whitespace-pre-line px-1 text-red-700">
+            <p role="alert" className="mt-3 max-h-24 overflow-y-auto whitespace-pre-line px-1 text-danger">
               {notice}
             </p>
           )}
         </div>
 
-        <section aria-label="Opzioni" className="card w-64 shrink-0 self-start p-5">
+        <section aria-label={t.common.options} className="card w-64 shrink-0 self-start p-5">
           <fieldset disabled={isBusy}>
-            <h2 className="mb-2.5 font-semibold">Crea</h2>
+            <h2 className="mb-2.5 font-semibold">{t.pdf.create}</h2>
             <ChoiceGroup
               name="pdf-kind"
-              label="Crea"
+              label={t.pdf.create}
               choices={[
-                { value: 'single', label: 'Un PDF' },
-                { value: 'pages', label: 'Più PDF' },
-                { value: 'images', label: 'Immagini' },
+                { value: 'single', label: t.pdf.single },
+                { value: 'pages', label: t.pdf.many },
+                { value: 'images', label: t.common.images },
               ]}
               value={options.kind}
               onChange={(kind) => setOptions({ ...options, kind })}
               span={() => 2}
             />
-            <p className="mt-2.5 min-h-12 text-xs text-muted">{HINTS[options.kind]}</p>
+            <p className="mt-2.5 min-h-12 text-xs text-muted">{hint}</p>
 
             {options.kind === 'images' && (
               <div className="mt-3 grid grid-cols-2 gap-2">
                 <select
-                  aria-label="Formato"
+                  aria-label={t.common.format}
                   value={options.format}
                   onChange={(event) => setOptions({ ...options, format: event.target.value as PdfOptions['format'] })}
                   className="field select"
@@ -109,7 +106,7 @@ export default function Pdf() {
                   <option value="png">PNG</option>
                 </select>
                 <select
-                  aria-label="Risoluzione"
+                  aria-label={t.pdf.resolution}
                   value={options.dpi}
                   onChange={(event) => setOptions({ ...options, dpi: Number(event.target.value) as PdfOptions['dpi'] })}
                   className="field select"
@@ -121,11 +118,11 @@ export default function Pdf() {
             )}
 
             <label className="mt-3 block">
-              <span className="mb-1.5 block text-xs text-muted">Nome</span>
+              <span className="mb-1.5 block text-xs text-muted">{t.pdf.name}</span>
               <input
                 value={options.name}
                 maxLength={120}
-                placeholder="Documento"
+                placeholder={t.pdf.defaultName}
                 onChange={(event) => setOptions({ ...options, name: event.target.value })}
                 className="field w-full"
               />
@@ -133,14 +130,14 @@ export default function Pdf() {
           </fieldset>
 
           <RunButton
-            label={isBusy ? 'Creazione…' : options.kind === 'images' ? 'Crea immagini' : 'Crea PDF'}
+            label={isBusy ? t.pdf.creating : options.kind === 'images' ? t.pdf.createImages : t.pdf.createPdf}
             onClick={pdf.save}
             disabled={pages.length === 0 || pdf.isLoading}
             progress={progress}
           />
           {output && (
             <button onClick={openOutput} className="btn-mint mt-2 w-full">
-              <FolderOpenIcon className="size-4" /> {options.kind === 'single' ? 'Apri il PDF' : 'Apri la cartella'}
+              <FolderOpenIcon className="size-4" /> {options.kind === 'single' ? t.pdf.openPdf : t.common.openFolder}
             </button>
           )}
         </section>

@@ -73,7 +73,7 @@ export default function Thumbnail({
   return (
     <span
       ref={container}
-      className={`grid shrink-0 grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] place-items-center overflow-hidden text-muted ${isWhole ? '' : 'bg-[#e6e8ee]'} ${className}`}
+      className={`grid shrink-0 grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] place-items-center overflow-hidden text-muted ${isWhole ? '' : 'bg-well'} ${className}`}
     >
       {url ? (
         <img

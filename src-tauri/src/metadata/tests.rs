@@ -181,20 +181,20 @@ fn metadata_is_found_in_every_format() {
     for (name, photo) in photos() {
         let summary = summarize(photo).unwrap();
         assert_eq!(summary.location, Some((41.9, -12.5)), "{name}");
-        assert!(summary.blocks.contains("XMP"), "{name}");
+        assert!(summary.blocks.contains("xmp"), "{name}");
         // Maker note and area, besides the two references of the coordinates.
         assert_eq!(summary.other_tags, 4, "{name}");
         let fields = summary
             .fields
             .iter()
-            .map(|field| (field.label, field.value.as_str()))
+            .map(|field| (field.name, field.value.as_str()))
             .collect::<Vec<_>>();
         assert_eq!(
             fields,
             [
-                ("Fotocamera", "Toolsy Camera One"),
-                ("Data", "2026-12-21 10:30:00"),
-                ("Numero di serie", "SERIAL-0042"),
+                ("camera", "Toolsy Camera One"),
+                ("date", "2026-12-21 10:30:00"),
+                ("serialNumber", "SERIAL-0042"),
             ],
             "{name}"
         );

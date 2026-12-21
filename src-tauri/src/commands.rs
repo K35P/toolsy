@@ -1,4 +1,4 @@
-use crate::settings::{AppSettings, SettingsStore};
+use crate::settings::{apply_theme, AppSettings, SettingsStore};
 use image::{
     codecs::{
         avif::AvifEncoder,
@@ -25,20 +25,18 @@ pub(crate) fn decode_input(path: &Path) -> Result<DynamicImage, String> {
         .and_then(|extension| extension.to_str())
         .is_some_and(|extension| extension.eq_ignore_ascii_case("svg"))
     {
-        let data = fs::read(path).map_err(|e| format!("Impossibile leggere il file SVG: {e}"))?;
+        let data = fs::read(path).map_err(|e| format!("fileUnreadable: {e}"))?;
         let mut options = resvg::usvg::Options::default();
         options.fontdb_mut().load_system_fonts();
         let tree = resvg::usvg::Tree::from_data(&data, &options)
-            .map_err(|e| format!("File SVG non valido o non supportato: {e}"))?;
+            .map_err(|e| format!("svgInvalid: {e}"))?;
         let size = tree.size().to_int_size();
         let pixel_count = u64::from(size.width()) * u64::from(size.height());
         if size.width() == 0 || size.height() == 0 || pixel_count > MAX_SVG_PIXELS {
-            return Err(
-                "Le dimensioni dell'SVG superano il limite di sicurezza (100 megapixel)".into(),
-            );
+            return Err("tooLarge".into());
         }
-        let mut pixmap = resvg::tiny_skia::Pixmap::new(size.width(), size.height())
-            .ok_or("Impossibile allocare la memoria per rasterizzare l'SVG")?;
+        let mut pixmap =
+            resvg::tiny_skia::Pixmap::new(size.width(), size.height()).ok_or("svgInvalid")?;
         resvg::render(
             &tree,
             resvg::tiny_skia::Transform::default(),
@@ -53,13 +51,13 @@ pub(crate) fn decode_input(path: &Path) -> Result<DynamicImage, String> {
                 [color.red(), color.green(), color.blue(), color.alpha()]
             })
             .collect::<Vec<_>>();
-        let image = image::RgbaImage::from_raw(size.width(), size.height(), pixels)
-            .ok_or("Impossibile leggere l'immagine rasterizzata")?;
+        let image =
+            image::RgbaImage::from_raw(size.width(), size.height(), pixels).ok_or("svgInvalid")?;
         return Ok(DynamicImage::ImageRgba8(image));
     }
 
     let reader = image::ImageReader::open(path)
-        .map_err(|e| format!("Impossibile aprire l'immagine: {e}"))?
+        .map_err(|e| format!("fileUnreadable: {e}"))?
         .with_guessed_format()
         .map_err(|e| e.to_string())?;
     let decoded = decode_to_srgb(reader);
@@ -74,11 +72,10 @@ pub(crate) fn decode_input(path: &Path) -> Result<DynamicImage, String> {
                     matches!(extension.to_ascii_lowercase().as_str(), "tif" | "tiff")
                 }) =>
         {
-            decode_tiff_jpeg(path).map_err(|tiff_error| {
-                format!("Formato immagine non leggibile: {image_error}; {tiff_error}")
-            })
+            decode_tiff_jpeg(path)
+                .map_err(|tiff_error| format!("imageUnreadable: {image_error}; {tiff_error}"))
         }
-        Err(error) => Err(format!("Formato immagine non leggibile: {error}")),
+        Err(error) => Err(format!("imageUnreadable: {error}")),
     }
 }
 
@@ -162,22 +159,19 @@ fn decode_tiff_jpeg(path: &Path) -> Result<DynamicImage, String> {
     let (height, width) = match shape {
         [height, width] => (*height as u32, *width as u32),
         [height, width, channels] if matches!(channels, 3 | 4) => (*height as u32, *width as u32),
-        _ => return Err(format!("Layout TIFF JPEG non supportato: {shape:?}")),
+        _ => return Err(format!("imageUnreadable: TIFF layout {shape:?}")),
     };
-    let bytes = pixels
-        .as_slice()
-        .ok_or("Layout TIFF JPEG non contiguo")?
-        .to_vec();
+    let bytes = pixels.as_slice().ok_or("imageUnreadable")?.to_vec();
     match shape {
         [_, _] => image::GrayImage::from_raw(width, height, bytes)
             .map(DynamicImage::ImageLuma8)
-            .ok_or_else(|| "Dimensioni TIFF JPEG non valide".into()),
+            .ok_or_else(|| "imageUnreadable".into()),
         [_, _, 3] => image::RgbImage::from_raw(width, height, bytes)
             .map(DynamicImage::ImageRgb8)
-            .ok_or_else(|| "Dimensioni TIFF JPEG non valide".into()),
+            .ok_or_else(|| "imageUnreadable".into()),
         [_, _, 4] => image::RgbaImage::from_raw(width, height, bytes)
             .map(DynamicImage::ImageRgba8)
-            .ok_or_else(|| "Dimensioni TIFF JPEG non valide".into()),
+            .ok_or_else(|| "imageUnreadable".into()),
         _ => unreachable!(),
     }
 }
@@ -256,7 +250,7 @@ fn encode_jpeg(image: &DynamicImage, quality: u8) -> Result<Vec<u8>, String> {
         encoder.write_scanlines(rgb.as_raw())?;
         encoder.finish()
     })
-    .map_err(|_| "Impossibile creare il file JPEG".to_string())?
+    .map_err(|_| "encodingFailed".to_string())?
     .map_err(|e| e.to_string())
 }
 
@@ -282,7 +276,7 @@ pub(crate) fn encode_image(
         }
         "webp" => {
             let memory = webp::Encoder::from_image(image)
-                .map_err(|e| format!("Immagine WebP non valida: {e}"))?
+                .map_err(|e| format!("encodingFailed: {e}"))?
                 .encode(quality as f32);
             Ok(memory.to_vec())
         }
@@ -301,7 +295,7 @@ pub(crate) fn encode_image(
         }
         "tif" | "tiff" if has_transparency(image) => encode_tiff_rgba(image),
         "tif" | "tiff" => encode_tiff_jpeg(image, quality),
-        _ => Err(format!("Formato non supportato: {format}")),
+        _ => Err(format!("formatUnsupported: {format}")),
     }
 }
 
@@ -309,9 +303,7 @@ pub(crate) fn effective_output_dir(
     app: &AppHandle,
     settings: &Mutex<SettingsStore>,
 ) -> Result<PathBuf, String> {
-    let mut store = settings
-        .lock()
-        .map_err(|_| "Impostazioni non disponibili")?;
+    let mut store = settings.lock().map_err(|_| "settingsUnavailable")?;
     store.load(app)?;
     if !store.0.output_path.trim().is_empty() {
         return Ok(PathBuf::from(store.0.output_path.trim()));
@@ -337,7 +329,7 @@ pub fn ensure_conversions_dir(
     settings: State<'_, Mutex<SettingsStore>>,
 ) -> Result<String, String> {
     let path = effective_output_dir(&app, &settings)?;
-    fs::create_dir_all(&path).map_err(|e| format!("Impossibile creare la cartella: {e}"))?;
+    fs::create_dir_all(&path).map_err(|e| format!("folderNotCreated: {e}"))?;
     Ok(path.to_string_lossy().into_owned())
 }
 
@@ -405,7 +397,7 @@ fn ensure_managed_path(
     if path_is_within(&root, &target) {
         Ok(target)
     } else {
-        Err("Il file è fuori dalla cartella delle conversioni".into())
+        Err("outsideFolder".into())
     }
 }
 
@@ -416,7 +408,7 @@ pub fn open_path(
     file_path: String,
 ) -> Result<(), String> {
     let target = ensure_managed_path(&app, &settings, &file_path)?;
-    let folder = target.parent().ok_or("Percorso file non valido")?;
+    let folder = target.parent().ok_or("invalidPath")?;
     tauri_plugin_opener::open_path(folder, None::<&str>).map_err(|e| e.to_string())
 }
 
@@ -452,7 +444,7 @@ pub fn delete_converted_file(
         Err(e) => return Err(e),
     };
     if target.is_dir() {
-        return Err("Non è consentito eliminare una cartella da questa schermata".into());
+        return Err("folderProtected".into());
     }
     fs::remove_file(target)
         .map(|_| true)
@@ -480,7 +472,7 @@ fn save_output(
     let stem = input
         .file_stem()
         .and_then(|s| s.to_str())
-        .ok_or("Nome file non valido")?;
+        .ok_or("invalidPath")?;
     let path = write_new_file(output_dir, stem, &output.extension, &output.bytes)?;
     Ok(ConversionResult {
         input_size: fs::metadata(input).map(|meta| meta.len()).unwrap_or(0),
@@ -505,13 +497,13 @@ pub(crate) fn write_new_file(
                 path = dir.join(format!("{stem} ({suffix}).{extension}"));
                 suffix += 1;
             }
-            Err(error) => return Err(format!("Impossibile salvare il file: {error}")),
+            Err(error) => return Err(format!("fileNotSaved: {error}")),
         }
     };
     if let Err(error) = file.write_all(bytes) {
         drop(file);
         let _ = fs::remove_file(&path);
-        return Err(format!("Impossibile salvare il file: {error}"));
+        return Err(format!("fileNotSaved: {error}"));
     }
     Ok(path)
 }
@@ -525,13 +517,13 @@ pub(crate) async fn run_tool(
 ) -> Result<ConversionResult, String> {
     let input = PathBuf::from(input_path);
     if !input.is_file() {
-        return Err("File di input non trovato".into());
+        return Err("fileNotFound".into());
     }
     let output_dir = effective_output_dir(app, settings)?;
     fs::create_dir_all(&output_dir).map_err(|e| e.to_string())?;
     tauri::async_runtime::spawn_blocking(move || save_output(&input, &output_dir, &tool(&input)?))
         .await
-        .map_err(|e| format!("Operazione interrotta: {e}"))?
+        .map_err(|e| format!("interrupted: {e}"))?
 }
 
 #[tauri::command]
@@ -547,7 +539,7 @@ pub async fn convert_image(
         extension.as_str(),
         "jpg" | "jpeg" | "png" | "webp" | "avif" | "tiff"
     ) {
-        return Err(format!("Formato non supportato: {extension}"));
+        return Err(format!("formatUnsupported: {extension}"));
     }
     run_tool(&app, &settings, input_path, move |input| {
         let quality = quality
@@ -576,7 +568,7 @@ fn encode_thumbnail(path: &Path) -> Result<Vec<u8>, String> {
 pub async fn image_thumbnail(file_path: String) -> Result<tauri::ipc::Response, String> {
     tauri::async_runtime::spawn_blocking(move || encode_thumbnail(Path::new(&file_path)))
         .await
-        .map_err(|e| format!("Anteprima interrotta: {e}"))?
+        .map_err(|e| format!("interrupted: {e}"))?
         .map(tauri::ipc::Response::new)
 }
 
@@ -585,7 +577,7 @@ pub fn get_settings(
     app: AppHandle,
     state: State<'_, Mutex<SettingsStore>>,
 ) -> Result<AppSettings, String> {
-    let mut store = state.lock().map_err(|_| "Impostazioni non disponibili")?;
+    let mut store = state.lock().map_err(|_| "settingsUnavailable")?;
     store.load(&app)?;
     Ok(store.0.clone())
 }
@@ -605,7 +597,7 @@ pub fn update_settings(
     state: State<'_, Mutex<SettingsStore>>,
     new_settings: SettingsPatch,
 ) -> Result<bool, String> {
-    let mut store = state.lock().map_err(|_| "Impostazioni non disponibili")?;
+    let mut store = state.lock().map_err(|_| "settingsUnavailable")?;
     store.load(&app)?;
     if let Some(language) = new_settings.language {
         store.0.language = language;
@@ -614,6 +606,7 @@ pub fn update_settings(
         store.0.output_path = output_path;
     }
     if let Some(theme) = new_settings.theme {
+        apply_theme(&app, &theme);
         store.0.theme = theme;
     }
     if let Some(collapsed) = new_settings.side_panel_collapsed {
@@ -628,7 +621,7 @@ pub fn get_custom_output_path(
     app: AppHandle,
     state: State<'_, Mutex<SettingsStore>>,
 ) -> Result<String, String> {
-    let mut store = state.lock().map_err(|_| "Impostazioni non disponibili")?;
+    let mut store = state.lock().map_err(|_| "settingsUnavailable")?;
     store.load(&app)?;
     Ok(store.0.output_path.clone())
 }
@@ -639,7 +632,7 @@ pub fn set_custom_output_path(
     state: State<'_, Mutex<SettingsStore>>,
     custom_path: String,
 ) -> Result<bool, String> {
-    let mut store = state.lock().map_err(|_| "Impostazioni non disponibili")?;
+    let mut store = state.lock().map_err(|_| "settingsUnavailable")?;
     store.load(&app)?;
     let normalized = custom_path.trim().to_string();
     if !normalized.is_empty() {
@@ -655,7 +648,7 @@ pub fn get_side_panel_state(
     app: AppHandle,
     state: State<'_, Mutex<SettingsStore>>,
 ) -> Result<bool, String> {
-    let mut store = state.lock().map_err(|_| "Impostazioni non disponibili")?;
+    let mut store = state.lock().map_err(|_| "settingsUnavailable")?;
     store.load(&app)?;
     Ok(store.0.side_panel_collapsed)
 }
@@ -666,7 +659,7 @@ pub fn set_side_panel_state(
     state: State<'_, Mutex<SettingsStore>>,
     collapsed: bool,
 ) -> Result<bool, String> {
-    let mut store = state.lock().map_err(|_| "Impostazioni non disponibili")?;
+    let mut store = state.lock().map_err(|_| "settingsUnavailable")?;
     store.load(&app)?;
     store.0.side_panel_collapsed = collapsed;
     store.save(&app)?;
@@ -787,7 +780,7 @@ mod tests {
         )
         .unwrap();
         let error = decode_input(&path).unwrap_err();
-        assert!(error.contains("100 megapixel"));
+        assert!(error == "tooLarge");
         std::fs::remove_dir_all(dir).unwrap();
     }
 

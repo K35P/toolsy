@@ -23,7 +23,7 @@ pub enum Action {
 
 type Visit<'a> = &'a mut dyn FnMut(Block, &[u8]) -> Result<Action, String>;
 
-const DAMAGED: &str = "File danneggiato o incompleto";
+const DAMAGED: &str = "fileDamaged";
 
 fn slice(data: &[u8], range: Range<usize>) -> Result<&[u8], String> {
     data.get(range).ok_or_else(|| DAMAGED.into())
@@ -51,7 +51,7 @@ pub fn rewrite(data: Vec<u8>, visit: Visit) -> Result<Vec<u8>, String> {
     } else if data.get(4..8) == Some(b"ftyp") {
         heif(data, visit)
     } else {
-        Err("Formato non supportato".into())
+        Err("formatUnsupported".into())
     }
 }
 
@@ -404,7 +404,7 @@ fn heif_items(data: &[u8], meta: Range<usize>) -> Result<Vec<Item>, String> {
             let offset = match method {
                 0 => 0,
                 1 => child(b"idat").ok_or(DAMAGED)?.start,
-                _ => return Err("Metadati salvati in un modo non supportato".into()),
+                _ => return Err("metadataUnsupported".into()),
             };
             for extent in &mut extents {
                 *extent = extent.start + offset..extent.end + offset;

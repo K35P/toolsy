@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "main-capability",
-  "description": "Permessi minimi per la finestra principale di Toolsy",
+  "description": "Minimum permissions for the main window of Toolsy",
   "windows": ["main"],
   "permissions": [
     "core:default",

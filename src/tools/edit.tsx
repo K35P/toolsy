@@ -1,5 +1,6 @@
 import { createContext, useContext, useRef, useState, type ReactNode } from 'react'
 import { desktopApi } from '@/api/desktop'
+import { messages } from '@/i18n'
 import type { ConversionResult, WatermarkSource } from '@/types/desktop-api'
 import { centeredCrop, FULL_CROP, isFullCrop, mirrorCrop, rotateCrop, type Crop, type Size } from '@/utils/crop'
 import { errorMessage, fileExtension, RASTER_EXTENSIONS } from '@/utils/fileManager'
@@ -147,9 +148,7 @@ export function EditProvider({ children }: { children: ReactNode }) {
       return [...current, ...added.filter((item) => !present.has(item.path))]
     })
     const rejected = paths.length - supported.length
-    setNotice(
-      rejected === 0 ? '' : rejected === 1 ? 'Un file ignorato: formato non supportato.' : `${rejected} file ignorati: formato non supportato.`,
-    )
+    setNotice(rejected === 0 ? '' : messages().common.ignored(rejected))
   }
 
   const save = async () => {
@@ -164,7 +163,7 @@ export function EditProvider({ children }: { children: ReactNode }) {
         const result = await desktopApi.editImage(item.path, edits)
         patch(item.id, { isSaving: false, result, savedEdits: JSON.stringify(edits) })
       } catch (error) {
-        patch(item.id, { isSaving: false, error: errorMessage(error, 'Operazione non riuscita') })
+        patch(item.id, { isSaving: false, error: errorMessage(error, messages().failures.generic) })
       }
     }
     setProgress(null)

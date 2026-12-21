@@ -1,6 +1,7 @@
 import { ArrowUturnRightIcon, XMarkIcon } from '@heroicons/react/24/outline'
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import Thumbnail from '@/components/Thumbnail'
+import { useMessages } from '@/i18n'
 import { usePdf, type PdfPage } from '@/tools/pdf'
 import { fileName } from '@/utils/fileManager'
 
@@ -8,6 +9,7 @@ import { fileName } from '@/utils/fileManager'
 const DRAG_THRESHOLD = 6
 
 export default function PageGrid() {
+  const t = useMessages()
   const { pages, progress, movePage, rotatePages, removePage } = usePdf()
   const isBusy = progress !== null
   const list = useRef<HTMLUListElement>(null)
@@ -66,27 +68,27 @@ export default function PageGrid() {
     >
       {pages.map((page, position) => {
         const name = fileName(page.path)
-        const label = page.page === null ? name : `${name}, pagina ${page.page + 1}`
+        const label = page.page === null ? name : t.pdf.page(name, page.page + 1)
         return (
           <li
             key={page.id}
             data-page-id={page.id}
             tabIndex={0}
             aria-label={`${position + 1}: ${label}`}
-            title={`${label}\nTrascina per spostarla, oppure usa le frecce`}
+            title={`${label}\n${t.pdf.dragHint}`}
             onPointerDown={(event) => handlePointerDown(event, page.id)}
             onKeyDown={(event) => handleKeyDown(event, page, position)}
-            className={`group relative min-w-0 rounded-2xl border bg-white/80 p-2 transition-colors ${
+            className={`group relative min-w-0 rounded-2xl border bg-surface/80 p-2 transition-colors ${
               draggedId === null ? 'cursor-grab' : ''
             } ${draggedId === page.id ? 'border-mint-500 bg-mint-50 opacity-70' : 'border-line hover:border-mint-300'}`}
           >
-            <div className="relative aspect-square overflow-hidden rounded-xl bg-[#e9ebf0]">
+            <div className="relative aspect-square overflow-hidden rounded-xl bg-well">
               <div className="absolute inset-2 transition-transform duration-200" style={{ rotate: `${page.rotation}deg` }}>
                 <Thumbnail path={page.path} page={page.page ?? undefined} isWhole className="size-full" />
               </div>
             </div>
             <p className="mt-1.5 flex items-center gap-1.5 text-xs">
-              <span className="grid h-5 min-w-5 place-items-center rounded-md bg-ink px-1 font-semibold tabular-nums text-white">
+              <span className="grid h-5 min-w-5 place-items-center rounded-md bg-ink px-1 font-semibold tabular-nums text-on-ink">
                 {position + 1}
               </span>
               <span className="truncate text-muted">{name}</span>
@@ -95,18 +97,18 @@ export default function PageGrid() {
               <button
                 onClick={() => rotatePages([page.id])}
                 disabled={isBusy}
-                aria-label={`Ruota ${label}`}
-                title="Ruota"
-                className="btn-icon size-7 bg-white/95 shadow"
+                aria-label={`${t.common.rotate}: ${label}`}
+                title={t.common.rotate}
+                className="btn-icon size-7 bg-surface/95 shadow"
               >
                 <ArrowUturnRightIcon className="size-3.5" />
               </button>
               <button
                 onClick={() => removePage(page.id)}
                 disabled={isBusy}
-                aria-label={`Togli ${label}`}
-                title="Togli"
-                className="btn-icon size-7 bg-white/95 shadow"
+                aria-label={t.common.removeFile(label)}
+                title={t.common.remove}
+                className="btn-icon size-7 bg-surface/95 shadow"
               >
                 <XMarkIcon className="size-3.5" />
               </button>

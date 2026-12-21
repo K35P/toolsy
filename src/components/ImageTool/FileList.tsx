@@ -2,6 +2,7 @@ import { CheckIcon, FolderOpenIcon, PlusIcon, XMarkIcon } from '@heroicons/react
 import type { ReactNode } from 'react'
 import { desktopApi } from '@/api/desktop'
 import Thumbnail from '@/components/Thumbnail'
+import { useMessages } from '@/i18n'
 import type { ImageQueue, QueueItem } from '@/tools/createImageQueue'
 import { errorMessage, fileExtension, fileName, formatFileSize } from '@/utils/fileManager'
 
@@ -10,17 +11,18 @@ const sizeChange = ({ result }: QueueItem<unknown>) =>
   result && result.inputSize > 0 ? Math.round((result.outputSize / result.inputSize - 1) * 100) : 0
 
 function Detail({ item }: { item: QueueItem<unknown> }) {
+  const t = useMessages()
   const source = fileExtension(item.path).toUpperCase()
 
   switch (item.status) {
     case 'ready':
       return <span className="text-muted">{source}</span>
     case 'waiting':
-      return <span className="text-muted">{source} · In coda</span>
+      return <span className="text-muted">{source} · {t.queue.waiting}</span>
     case 'running':
-      return <span className="text-mint-700">{source} · In lavorazione…</span>
+      return <span className="text-mint-700">{source} · {t.queue.running}</span>
     case 'error':
-      return <span title={item.error} className="block truncate text-red-700">{item.error?.split(':')[0]}</span>
+      return <span title={item.error} className="block truncate text-danger">{item.error?.split(':')[0]}</span>
     case 'done': {
       const target = fileExtension(item.result!.path).toUpperCase()
       return (
@@ -41,20 +43,21 @@ interface FileListProps {
 }
 
 export default function FileList({ queue, onChoose, renderDetails }: FileListProps) {
+  const t = useMessages()
   const { items, progress, removeItem, clear, setNotice } = queue
 
   const open = (action: Promise<unknown>) =>
-    action.catch((error) => setNotice(errorMessage(error, 'Impossibile aprire il file.')))
+    action.catch((error) => setNotice(errorMessage(error, t.failures.openFile)))
 
   return (
-    <section aria-label="File da elaborare" className="card flex min-h-0 flex-1 flex-col overflow-hidden">
+    <section aria-label={t.queue.label} className="card flex min-h-0 flex-1 flex-col overflow-hidden">
       <div className="flex items-center gap-2 border-b border-line px-5 py-3">
-        <h2 className="flex-1 font-semibold">{items.length === 1 ? '1 immagine' : `${items.length} immagini`}</h2>
+        <h2 className="flex-1 font-semibold">{t.common.imageCount(items.length)}</h2>
         <button onClick={clear} disabled={progress !== null} className="btn px-3 py-1.5 text-muted enabled:hover:text-ink">
-          Svuota
+          {t.common.clear}
         </button>
         <button onClick={onChoose} className="btn-soft px-3 py-1.5">
-          <PlusIcon className="size-4" /> Aggiungi
+          <PlusIcon className="size-4" /> {t.common.add}
         </button>
       </div>
 
@@ -77,23 +80,23 @@ export default function FileList({ queue, onChoose, renderDetails }: FileListPro
                       onClick={() => open(desktopApi.openConvertedFile(item.result!.path))}
                       className="btn-soft px-3 py-1.5"
                     >
-                      Apri
+                      {t.common.open}
                     </button>
                     <span
-                      title={change < 0 ? 'Più leggero dell’originale' : change > 0 ? 'Più pesante dell’originale' : 'Stesso peso dell’originale'}
+                      title={change < 0 ? t.queue.smaller : change > 0 ? t.queue.larger : t.queue.same}
                       className={`flex h-7 min-w-14 items-center justify-center gap-1 rounded-full px-2 text-xs font-semibold ${
-                        change > 0 ? 'bg-[#ffefd6] text-[#8a5200]' : 'bg-mint-100 text-mint-700'
+                        change > 0 ? 'bg-warn-100 text-warn-700' : 'bg-mint-100 text-mint-700'
                       }`}
                     >
-                      {change === 0 ? <CheckIcon aria-label="Completato" className="size-4" /> : `${change > 0 ? '+' : '−'}${Math.abs(change)}%`}
+                      {change === 0 ? <CheckIcon aria-label={t.common.completed} className="size-4" /> : `${change > 0 ? '+' : '−'}${Math.abs(change)}%`}
                     </span>
                   </>
                 )}
                 <button
                   onClick={() => removeItem(item.id)}
                   disabled={item.status === 'running'}
-                  aria-label={`Rimuovi ${name} dalla lista`}
-                  title="Rimuovi dalla lista"
+                  aria-label={t.common.removeFile(name)}
+                  title={t.common.remove}
                   className="btn-icon"
                 >
                   <XMarkIcon className="size-4" />
@@ -102,7 +105,7 @@ export default function FileList({ queue, onChoose, renderDetails }: FileListPro
               {renderDetails && <div className="pl-[62px]">{renderDetails(item)}</div>}
 
               {item.status === 'running' && (
-                <div role="progressbar" aria-label={`Elaborazione di ${name}`} className="absolute inset-x-0 bottom-0 h-0.5 overflow-hidden bg-mint-100">
+                <div role="progressbar" aria-label={t.queue.runningFile(name)} className="absolute inset-x-0 bottom-0 h-0.5 overflow-hidden bg-mint-100">
                   <div className="h-full w-1/3 animate-[indeterminate_1.2s_linear_infinite] bg-mint-500" />
                 </div>
               )}
@@ -114,7 +117,7 @@ export default function FileList({ queue, onChoose, renderDetails }: FileListPro
       {items.some((item) => item.status === 'done') && (
         <div className="border-t border-line px-5 py-2.5">
           <button onClick={() => open(desktopApi.openConversionsFolder())} className="btn px-0 py-1 text-mint-700 enabled:hover:text-mint-600">
-            <FolderOpenIcon className="size-4" /> Apri la cartella dei file creati
+            <FolderOpenIcon className="size-4" /> {t.queue.openCreated}
           </button>
         </div>
       )}

@@ -2,6 +2,7 @@ import ChoiceGroup from '@/components/ChoiceGroup'
 import ImageTool from '@/components/ImageTool/ImageTool'
 import NumberField from '@/components/NumberField'
 import QualitySlider from '@/components/QualitySlider'
+import { useMessages } from '@/i18n'
 import { useCompressQueue } from '@/tools/compress'
 
 const SIZE_PRESETS = [
@@ -11,19 +12,20 @@ const SIZE_PRESETS = [
 ]
 
 export default function Compress() {
+  const t = useMessages()
   const queue = useCompressQueue()
   const { options, setOptions } = queue
   const preset = SIZE_PRESETS.find(({ value }) => Number(value) === options.maxKilobytes)
 
   return (
-    <ImageTool title="Comprimi immagini" action="Comprimi" formats="JPEG, PNG, WebP, AVIF o TIFF" queue={queue}>
-      <h2 className="mb-2.5 font-semibold">Riduci in base a</h2>
+    <ImageTool title={t.compress.title} action={t.compress.run} actionMany={t.compress.runMany} formats={['JPEG', 'PNG', 'WebP', 'AVIF', 'TIFF']} queue={queue}>
+      <h2 className="mb-2.5 font-semibold">{t.compress.by}</h2>
       <ChoiceGroup
         name="compress-mode"
-        label="Riduci in base a"
+        label={t.compress.by}
         choices={[
-          { value: 'quality', label: 'Qualità' },
-          { value: 'size', label: 'Peso massimo' },
+          { value: 'quality', label: t.common.quality },
+          { value: 'size', label: t.compress.maxSize },
         ]}
         value={options.mode}
         onChange={(mode) => setOptions({ ...options, mode })}
@@ -35,14 +37,14 @@ export default function Compress() {
             <QualitySlider value={options.quality} onChange={(quality) => setOptions({ ...options, quality })} />
             <p className="mt-3 text-xs text-muted">
               {options.quality === 100
-                ? 'I PNG vengono compressi senza alcuna perdita.'
-                : 'Il formato resta lo stesso, i metadati vengono rimossi.'}
+                ? t.compress.lossless
+                : t.compress.qualityHint}
             </p>
           </>
         ) : (
           <>
             <NumberField
-              label="Peso massimo"
+              label={t.compress.maxSize}
               unit="KB"
               value={options.maxKilobytes}
               onChange={(maxKilobytes) => setOptions({ ...options, maxKilobytes })}
@@ -50,14 +52,14 @@ export default function Compress() {
             <div className="mt-2">
               <ChoiceGroup
                 name="compress-size"
-                label="Pesi comuni"
+                label={t.compress.commonSizes}
                 choices={SIZE_PRESETS}
                 value={preset?.value ?? null}
                 onChange={(value) => setOptions({ ...options, maxKilobytes: Number(value) })}
                 span={() => 2}
               />
             </div>
-            <p className="mt-3 text-xs text-muted">Se non è possibile arrivarci, ottieni il file più leggero.</p>
+            <p className="mt-3 text-xs text-muted">{t.compress.sizeHint}</p>
           </>
         )}
       </div>

@@ -3,10 +3,61 @@
 @tailwind utilities;
 
 @layer base {
+  /* Colors are RGB channels, so that Tailwind can add the opacity. */
   :root {
-    color-scheme: light;
+    color-scheme: light dark;
+    --ink: 12 13 16;
+    --on-ink: 255 255 255;
+    --muted: 95 100 114;
+    --line: 226 227 234;
+    --surface: 255 255 255;
+    --edge: 255 255 255;
+    --well: 231 233 239;
+    --danger: 185 28 28;
+    --warn-100: 255 239 214;
+    --warn-700: 138 82 0;
+    --mint-50: 239 252 248;
+    --mint-100: 213 247 238;
+    --mint-200: 176 240 224;
+    --mint-300: 138 230 210;
+    --mint-500: 18 184 134;
+    --mint-600: 10 143 105;
+    --mint-700: 8 107 80;
+    --shadow-card: 0 1px 2px rgb(20 22 40 / 0.04), 0 8px 24px -12px rgb(20 22 40 / 0.1);
+    --page: linear-gradient(160deg, #f8f8fb 0%, #efeff4 55%, #ebecf2 100%);
+    --drop-zone: linear-gradient(to bottom right, #e9fbf4, #c9f4e7, #bfeaf6);
+    --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke-width='2' stroke='%230c0d10'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' d='m19.5 8.25-7.5 7.5-7.5-7.5'/%3E%3C/svg%3E");
     font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI Variable Text', 'Segoe UI', Inter, Roboto, sans-serif;
     -webkit-font-smoothing: antialiased;
+  }
+
+  :root[data-theme='light'] {
+    color-scheme: light;
+  }
+
+  :root[data-theme='dark'] {
+    color-scheme: dark;
+    --ink: 240 241 245;
+    --on-ink: 18 19 24;
+    --muted: 155 161 176;
+    --line: 53 56 68;
+    --surface: 41 44 54;
+    --edge: 46 49 60;
+    --well: 20 21 27;
+    --danger: 252 129 129;
+    --warn-100: 66 48 18;
+    --warn-700: 255 203 125;
+    --mint-50: 21 40 36;
+    --mint-100: 22 56 47;
+    --mint-200: 24 78 63;
+    --mint-300: 32 102 82;
+    --mint-500: 18 184 134;
+    --mint-600: 52 209 160;
+    --mint-700: 118 228 194;
+    --shadow-card: 0 1px 2px rgb(0 0 0 / 0.2), 0 8px 24px -12px rgb(0 0 0 / 0.5);
+    --page: linear-gradient(160deg, #181a20 0%, #131419 55%, #101116 100%);
+    --drop-zone: linear-gradient(to bottom right, #15302a, #163a33, #17323d);
+    --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke-width='2' stroke='%23f0f1f5'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' d='m19.5 8.25-7.5 7.5-7.5-7.5'/%3E%3C/svg%3E");
   }
 
   html,
@@ -17,11 +68,15 @@
   }
 
   body {
-    @apply bg-[#f1f1f5] text-ink text-sm;
-    background-image: linear-gradient(160deg, #f8f8fb 0%, #efeff4 55%, #ebecf2 100%);
+    @apply text-ink text-sm;
     user-select: none;
     -webkit-user-select: none;
     cursor: default;
+  }
+
+  /* Not before the theme is known, or it could flash. */
+  :root[data-theme] body {
+    background: var(--page);
   }
 
   input {
@@ -35,7 +90,7 @@
   }
 
   :focus-visible {
-    @apply outline-none ring-2 ring-mint-500 ring-offset-2 ring-offset-[#f4f4f7];
+    @apply outline-none ring-2 ring-mint-500 ring-offset-2 ring-offset-surface;
   }
 
   ::-webkit-scrollbar {
@@ -45,7 +100,7 @@
   ::-webkit-scrollbar-thumb {
     border: 3px solid transparent;
     border-radius: 9px;
-    background: rgba(12, 13, 16, 0.18) content-box;
+    background: rgb(var(--ink) / 0.18) content-box;
   }
 }
 
@@ -55,7 +110,7 @@
   }
 
   .card {
-    @apply rounded-card border border-white bg-white/70 shadow-card;
+    @apply rounded-card border border-edge bg-surface/70 shadow-card;
   }
 
   .btn {
@@ -63,7 +118,7 @@
   }
 
   .btn-primary {
-    @apply btn bg-ink text-white enabled:hover:bg-[#2a2c33];
+    @apply btn bg-ink text-on-ink enabled:hover:bg-ink/85;
   }
 
   .btn-mint {
@@ -71,20 +126,20 @@
   }
 
   .btn-soft {
-    @apply btn border border-line bg-white/80 enabled:hover:bg-white;
+    @apply btn border border-line bg-surface/80 enabled:hover:bg-surface;
   }
 
   .btn-icon {
-    @apply grid size-8 shrink-0 place-items-center rounded-lg text-muted transition-colors enabled:hover:bg-black/5 enabled:hover:text-ink disabled:opacity-30;
+    @apply grid size-8 shrink-0 place-items-center rounded-lg text-muted transition-colors enabled:hover:bg-ink/5 enabled:hover:text-ink disabled:opacity-30;
   }
 
   .field {
-    @apply rounded-xl border border-line bg-white/80 px-3 py-2.5 text-ink placeholder:text-muted;
+    @apply rounded-xl border border-line bg-surface/80 px-3 py-2.5 text-ink placeholder:text-muted;
   }
 
   .select {
     @apply appearance-none pr-9;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke-width='2' stroke='%230c0d10'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' d='m19.5 8.25-7.5 7.5-7.5-7.5'/%3E%3C/svg%3E");
+    background-image: var(--chevron);
     background-position: right 0.75rem center;
     background-repeat: no-repeat;
     background-size: 1rem;
@@ -92,7 +147,7 @@
 
   .range {
     @apply h-1.5 cursor-pointer appearance-none rounded-full;
-    background: linear-gradient(to right, #12b886 var(--value), #dfe1e8 var(--value));
+    background: linear-gradient(to right, rgb(var(--mint-500)) var(--value), rgb(var(--line)) var(--value));
   }
 
   .range::-webkit-slider-thumb {

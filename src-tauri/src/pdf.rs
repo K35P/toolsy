@@ -28,7 +28,7 @@ const MAX_RENDER_SIDE: f32 = 32_000.0;
 /// A4 in PDF points: pictures become pages that fit in it.
 const A4: (f32, f32) = (595.0, 842.0);
 const IMAGE_QUALITY: u8 = 92;
-const PROTECTED: &str = "Il PDF è protetto da password";
+const PROTECTED: &str = "pdfProtected";
 
 /// One page of the new document: a page of a PDF, or a whole picture.
 #[derive(Clone, Deserialize)]
@@ -69,7 +69,7 @@ pub struct PdfCache(Mutex<Option<OpenPdf>>);
 impl PdfCache {
     fn open(&self, path: &Path) -> Result<Arc<Pdf>, String> {
         let modified = fs::metadata(path).and_then(|meta| meta.modified()).ok();
-        let mut last = self.0.lock().map_err(|_| "Anteprime non disponibili")?;
+        let mut last = self.0.lock().map_err(|_| "interrupted")?;
         if let Some(open) = &*last {
             if open.path == path && open.modified == modified {
                 return Ok(open.pdf.clone());
@@ -86,7 +86,7 @@ impl PdfCache {
 }
 
 fn read_file(path: &Path) -> Result<Vec<u8>, String> {
-    fs::read(path).map_err(|e| format!("Impossibile leggere il file: {e}"))
+    fs::read(path).map_err(|e| format!("fileUnreadable: {e}"))
 }
 
 fn open_for_rendering(path: &Path) -> Result<Pdf, String> {
@@ -94,13 +94,13 @@ fn open_for_rendering(path: &Path) -> Result<Pdf, String> {
 
     Pdf::new(read_file(path)?).map_err(|error| match error {
         LoadPdfError::Decryption(_) => PROTECTED.into(),
-        LoadPdfError::Invalid => "PDF non leggibile".into(),
+        LoadPdfError::Invalid => "pdfUnreadable".into(),
     })
 }
 
 fn open_for_editing(path: &Path) -> Result<Document, String> {
     let document =
-        Document::load_mem(&read_file(path)?).map_err(|e| format!("PDF non leggibile: {e}"))?;
+        Document::load_mem(&read_file(path)?).map_err(|e| format!("pdfUnreadable: {e}"))?;
     // Also when it opens without a password: the author restricted what can be done with it.
     if document.is_encrypted() || document.was_encrypted() {
         return Err(PROTECTED.into());
@@ -114,12 +114,12 @@ pub async fn pdf_page_count(file_path: PathBuf) -> Result<usize, String> {
         let count = open_for_editing(&file_path)?.get_pages().len();
         // Both libraries must agree, or previews would not match the saved pages.
         if count == 0 || count != open_for_rendering(&file_path)?.pages().len() {
-            return Err("Il PDF non ha pagine leggibili".into());
+            return Err("pdfEmpty".into());
         }
         Ok(count)
     })
     .await
-    .map_err(|e| format!("Lettura interrotta: {e}"))?
+    .map_err(|e| format!("interrupted: {e}"))?
 }
 
 #[tauri::command]
@@ -135,7 +135,7 @@ pub async fn pdf_page_preview(
         encode_image(&image, "png", 100)
     })
     .await
-    .map_err(|e| format!("Anteprima interrotta: {e}"))?
+    .map_err(|e| format!("interrupted: {e}"))?
     .map(tauri::ipc::Response::new)
 }
 
@@ -144,10 +144,10 @@ fn render_page(
     page: usize,
     scale: impl Fn(f32, f32) -> f32,
 ) -> Result<DynamicImage, String> {
-    let page = pdf.pages().get(page).ok_or("Pagina non trovata")?;
+    let page = pdf.pages().get(page).ok_or("pageNotFound")?;
     let (width, height) = page.render_dimensions();
     if !(width > 0.0 && height > 0.0) {
-        return Err("Pagina senza dimensioni".into());
+        return Err("pageUnreadable".into());
     }
     let scale = scale(width, height)
         .min((MAX_RENDER_PIXELS / (width * height)).sqrt())
@@ -172,7 +172,7 @@ fn render_page(
         pixmap.data_as_u8_slice().to_vec(),
     )
     .map(|image| DynamicImage::ImageRgb8(DynamicImage::ImageRgba8(image).into_rgb8()))
-    .ok_or_else(|| "Impossibile disegnare la pagina".into())
+    .ok_or_else(|| "pageUnreadable".into())
 }
 
 #[tauri::command]
@@ -193,7 +193,7 @@ pub async fn save_pdf(
         })
     })
     .await
-    .map_err(|e| format!("Operazione interrotta: {e}"))?
+    .map_err(|e| format!("interrupted: {e}"))?
 }
 
 /// The name typed by the user, without what a file name cannot contain.
@@ -209,7 +209,7 @@ fn clean_name(name: &str) -> String {
         _ => name,
     };
     if name.is_empty() {
-        "Documento".into()
+        "Document".into()
     } else {
         name.into()
     }
@@ -223,7 +223,7 @@ fn save(
     on_progress: impl Fn(usize),
 ) -> Result<PdfOutput, String> {
     if pages.is_empty() {
-        return Err("Non ci sono pagine da salvare".into());
+        return Err("nothingToSave".into());
     }
     let saved = |path: PathBuf| PdfOutput {
         path: path.to_string_lossy().into_owned(),
@@ -248,7 +248,7 @@ fn save(
                             if opened.as_ref().is_none_or(|(path, _)| *path != source.path) {
                                 opened = Some((&source.path, open_for_rendering(&source.path)?));
                             }
-                            let (_, pdf) = opened.as_ref().ok_or("PDF non leggibile")?;
+                            let (_, pdf) = opened.as_ref().ok_or("pdfUnreadable")?;
                             render_page(pdf, page, |_, _| *dpi as f32 / 72.0)?
                         }
                     };
@@ -289,7 +289,7 @@ fn create_new_dir(parent: &Path, name: &str) -> Result<PathBuf, String> {
                 dir = parent.join(format!("{name} ({suffix})"));
                 suffix += 1;
             }
-            Err(error) => return Err(format!("Impossibile creare la cartella: {error}")),
+            Err(error) => return Err(format!("folderNotCreated: {error}")),
         }
     }
 }
@@ -341,7 +341,7 @@ impl Assembler {
                 let old = *self.files[&source.path]
                     .pages
                     .get(page)
-                    .ok_or("Pagina non trovata")?;
+                    .ok_or("pageNotFound")?;
                 copies
                     .entry(source.path.as_path())
                     .or_insert_with(HashMap::new)
@@ -388,7 +388,7 @@ impl Assembler {
         let mut bytes = Vec::new();
         target
             .save_to(&mut bytes)
-            .map_err(|e| format!("Impossibile creare il PDF: {e}"))?;
+            .map_err(|e| format!("pdfNotCreated: {e}"))?;
         Ok(bytes)
     }
 }
@@ -415,7 +415,7 @@ fn copy_page(
     let source = &file.document;
     let mut page = source
         .get_dictionary(page_id)
-        .map_err(|e| format!("Pagina non leggibile: {e}"))?
+        .map_err(|e| format!("pageUnreadable: {e}"))?
         .clone();
 
     // These can be set once for many pages, on the nodes above them.
@@ -452,7 +452,7 @@ fn copy_page(
     }
     match page {
         Object::Dictionary(page) => Ok(page),
-        _ => Err("Pagina non leggibile".into()),
+        _ => Err("pageUnreadable".into()),
     }
 }
 
@@ -784,6 +784,6 @@ mod tests {
         assert_eq!(clean_name("../a/b:c.PDF"), "abc");
         assert_eq!(clean_name("perché.pdf"), "perché");
         assert_eq!(clean_name("é"), "é");
-        assert_eq!(clean_name(" .. "), "Documento");
+        assert_eq!(clean_name(" .. "), "Document");
     }
 }

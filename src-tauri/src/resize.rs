@@ -47,7 +47,7 @@ pub async fn resize_image(
 
 fn resize(input: &Path, target: Target) -> Result<ToolOutput, String> {
     let extension = lowercase_extension(input);
-    let original = fs::read(input).map_err(|e| format!("Impossibile leggere il file: {e}"))?;
+    let original = fs::read(input).map_err(|e| format!("fileUnreadable: {e}"))?;
     reject_animation(&original)?;
     let image = decode_input(input)?;
     let size = target_size(image.dimensions(), target)?;
@@ -75,13 +75,13 @@ fn target_size((width, height): (u32, u32), target: Target) -> Result<(u32, u32)
                 .into_iter()
                 .filter_map(|(max, length)| Some(f64::from(max?) / f64::from(length)))
                 .reduce(f64::min)
-                .ok_or("Indica almeno una misura")?;
+                .ok_or("sizeMissing")?;
             scaled(if enlarge { factor } else { factor.min(1.0) })
         }
         Target::Cover { width, height } => (width, height),
     };
     if size.0 == 0 || size.1 == 0 || u64::from(size.0) * u64::from(size.1) > MAX_PIXELS {
-        return Err("Le misure superano il limite di sicurezza (100 megapixel)".into());
+        return Err("tooLarge".into());
     }
     Ok(size)
 }
@@ -105,7 +105,7 @@ pub(crate) fn scale(
     let options = ResizeOptions::new().fit_into_destination(Some((0.5, 0.5)));
     Resizer::new()
         .resize(&source, &mut output, &options)
-        .map_err(|e| format!("Ridimensionamento non riuscito: {e}"))?;
+        .map_err(|e| format!("resizeFailed: {e}"))?;
     Ok(output)
 }
 

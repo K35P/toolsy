@@ -13,7 +13,6 @@
         "backgroundColor": "#f1f1f5",
         "titleBarStyle": "Overlay",
         "hiddenTitle": true,
-        "theme": "Light",
         "trafficLightPosition": { "x": 14, "y": 14 }
       }
     ]

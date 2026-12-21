@@ -41,7 +41,8 @@ pub struct Summary {
 
 #[derive(Debug, Serialize, PartialEq)]
 pub struct Field {
-    label: &'static str,
+    /// Translated by the interface.
+    name: &'static str,
     value: String,
 }
 
@@ -49,7 +50,7 @@ pub struct Field {
 pub async fn read_metadata(file_path: PathBuf) -> Result<Summary, String> {
     tauri::async_runtime::spawn_blocking(move || summarize(read_file(&file_path)?))
         .await
-        .map_err(|e| format!("Lettura interrotta: {e}"))?
+        .map_err(|e| format!("interrupted: {e}"))?
 }
 
 /// Copies the image without its metadata. The image itself is not compressed again.
@@ -70,7 +71,7 @@ pub async fn remove_metadata(
 }
 
 fn read_file(path: &Path) -> Result<Vec<u8>, String> {
-    fs::read(path).map_err(|e| format!("File non leggibile: {e}"))
+    fs::read(path).map_err(|e| format!("fileUnreadable: {e}"))
 }
 
 fn is_tiff(data: &[u8]) -> bool {
@@ -97,7 +98,7 @@ fn remove(data: Vec<u8>, removal: Removal) -> Result<Vec<u8>, String> {
                 tiff::remove_tags(&mut data, &|tag| {
                     tag == tiff::GPS_IFD || is_tiff_file && matches!(tag, 700 | 33723 | 34377)
                 })
-                .map_err(|_| "Metadati danneggiati: puoi solo rimuoverli tutti")?;
+                .map_err(|_| "metadataDamaged")?;
                 Action::Replace(data)
             }
             (Block::Xmp | Block::Iptc | Block::Other, Removal::Location) | (_, Removal::All) => {
@@ -127,10 +128,10 @@ fn summarize(data: Vec<u8>) -> Result<Summary, String> {
     rewrite(data, &mut |block, content| {
         match block {
             Block::Exif => read_exif(content, &mut summary),
-            Block::Xmp => _ = summary.blocks.insert("XMP"),
-            Block::Iptc => _ = summary.blocks.insert("IPTC"),
-            Block::Comment => _ = summary.blocks.insert("Commenti"),
-            Block::Other => _ = summary.blocks.insert("Dati aggiuntivi"),
+            Block::Xmp => _ = summary.blocks.insert("xmp"),
+            Block::Iptc => _ = summary.blocks.insert("iptc"),
+            Block::Comment => _ = summary.blocks.insert("comments"),
+            Block::Other => _ = summary.blocks.insert("other"),
         }
         Ok(Action::Keep)
     })?;
@@ -177,22 +178,22 @@ fn read_exif(data: &[u8], summary: &mut Summary) {
     .join(" · ");
     let date = first(&[Tag::DateTimeOriginal, Tag::DateTimeDigitized, Tag::DateTime]);
 
-    for (label, value) in [
-        ("Fotocamera", camera),
-        ("Obiettivo", text(Tag::LensModel)),
-        ("Data", date.map(|date| date.replacen(':', "-", 2))),
-        ("Scatto", Some(shot).filter(|shot| !shot.is_empty())),
+    for (name, value) in [
+        ("camera", camera),
+        ("lens", text(Tag::LensModel)),
+        ("date", date.map(|date| date.replacen(':', "-", 2))),
+        ("exposure", Some(shot).filter(|shot| !shot.is_empty())),
         (
-            "Numero di serie",
+            "serialNumber",
             first(&[Tag::BodySerialNumber, Tag::LensSerialNumber]),
         ),
-        ("Programma", text(Tag::Software)),
-        ("Autore", first(&[Tag::Artist, Tag::CameraOwnerName])),
-        ("Copyright", text(Tag::Copyright)),
-        ("Descrizione", text(Tag::ImageDescription)),
+        ("software", text(Tag::Software)),
+        ("author", first(&[Tag::Artist, Tag::CameraOwnerName])),
+        ("copyright", text(Tag::Copyright)),
+        ("description", text(Tag::ImageDescription)),
     ] {
         if let Some(value) = value {
-            summary.fields.push(Field { label, value });
+            summary.fields.push(Field { name, value });
         }
     }
     summary.location = coordinates(&exif).or(summary.location);

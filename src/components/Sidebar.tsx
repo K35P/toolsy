@@ -1,10 +1,12 @@
 import { ChevronDoubleLeftIcon, ChevronDoubleRightIcon, Cog6ToothIcon, PhotoIcon, ShieldCheckIcon } from '@heroicons/react/24/outline'
 import { NavLink } from 'react-router'
 import { useGlobalContext } from '@/context/GlobalContext'
+import { useMessages } from '@/i18n'
 import { availableTools, type Icon } from '@/tools'
 import Logo from './Logo'
 
 export default function Sidebar() {
+  const t = useMessages()
   const { isSidebarCollapsed: collapsed, toggleSidebar } = useGlobalContext()
   const ToggleIcon = collapsed ? ChevronDoubleRightIcon : ChevronDoubleLeftIcon
   const row = `flex h-10 w-full items-center gap-3 rounded-xl px-3 ${collapsed ? 'justify-center' : ''}`
@@ -17,7 +19,7 @@ export default function Sidebar() {
       aria-label={label}
       draggable={false}
       className={({ isActive }) =>
-        `${row} transition-colors ${isActive ? 'bg-white font-semibold shadow-card [&_svg]:text-mint-600' : 'text-[#3c404b] hover:bg-white/60'}`
+        `${row} transition-colors ${isActive ? 'bg-surface font-semibold shadow-card [&_svg]:text-mint-600' : 'text-ink/80 hover:bg-surface/60'}`
       }
     >
       <ItemIcon className="size-5 shrink-0" />
@@ -32,25 +34,25 @@ export default function Sidebar() {
         {!collapsed && <span className="flex-1 text-2xl font-bold tracking-tight">Toolsy</span>}
         <button
           onClick={toggleSidebar}
-          aria-label={collapsed ? 'Espandi barra laterale' : 'Comprimi barra laterale'}
-          title={collapsed ? 'Espandi' : 'Comprimi'}
+          aria-label={collapsed ? t.nav.expand : t.nav.collapse}
+          title={collapsed ? t.nav.expand : t.nav.collapse}
           className="btn-icon"
         >
           <ToggleIcon className="size-4" />
         </button>
       </div>
 
-      <nav aria-label="Navigazione principale" className="flex flex-1 flex-col gap-1">
-        {availableTools.map((tool) => link(tool.name, tool.icon, tool.path))}
-        {link('I miei file', PhotoIcon, '/files')}
+      <nav aria-label={t.nav.label} className="flex flex-1 flex-col gap-1">
+        {availableTools.map((tool) => link(tool.id === 'pdf' ? 'PDF' : t.nav[tool.id], tool.icon, tool.path))}
+        {link(t.nav.files, PhotoIcon, '/files')}
 
-        <div className="mt-auto pt-4">{link('Impostazioni', Cog6ToothIcon, '/settings')}</div>
+        <div className="mt-auto pt-4">{link(t.nav.settings, Cog6ToothIcon, '/settings')}</div>
       </nav>
 
       {!collapsed && (
         <p className="mt-3 flex items-center gap-2 px-3 text-xs text-muted">
           <ShieldCheckIcon className="size-4 shrink-0 text-mint-600" />
-          Tutto resta in locale
+          {t.nav.local}
         </p>
       )}
     </aside>

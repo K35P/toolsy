@@ -2,6 +2,7 @@ import { ArrowDownTrayIcon } from '@heroicons/react/24/outline'
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { desktopApi } from '@/api/desktop'
+import { useMessages } from '@/i18n'
 import { useCompressQueue } from '@/tools/compress'
 import { useConvertQueue } from '@/tools/convert'
 import { useEdit } from '@/tools/edit'
@@ -15,6 +16,7 @@ import { isPdf } from '@/utils/fileManager'
  * and pages that are not tools hand images to the converter.
  */
 export default function DropOverlay() {
+  const t = useMessages()
   const convert = useConvertQueue()
   const compress = useCompressQueue()
   const resize = useResizeQueue()
@@ -59,7 +61,7 @@ export default function DropOverlay() {
     <div className="pointer-events-none fixed inset-3 z-50 grid place-items-center rounded-3xl border-2 border-dashed border-mint-600 bg-mint-100/90">
       <p className="flex flex-col items-center gap-3 text-2xl font-bold tracking-tight">
         <ArrowDownTrayIcon className="size-10 text-mint-600" />
-        Rilascia per aggiungere
+        {t.common.dropHere}
       </p>
     </div>
   )

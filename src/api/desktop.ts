@@ -3,6 +3,7 @@ import { getCurrentWebview } from '@tauri-apps/api/webview'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { confirm, open } from '@tauri-apps/plugin-dialog'
 import { openUrl } from '@tauri-apps/plugin-opener'
+import { messages } from '../i18n'
 import type { PdfOptions, PdfPage } from '../tools/pdf'
 import type {
   AppSettings,
@@ -81,7 +82,7 @@ export const desktopApi = {
     const selected = await open({
       directory: true,
       multiple: false,
-      title: 'Scegli la cartella di destinazione',
+      title: messages().settings.chooseFolder,
     })
     return {
       canceled: !selected,
@@ -170,7 +171,7 @@ export const desktopApi = {
     ensureDesktopRuntime()
     return invoke('save_pdf', {
       pages,
-      name,
+      name: name.trim() || messages().pdf.defaultName,
       output: kind === 'images' ? { kind, format, dpi } : { kind },
       onProgress: new Channel<number>(onProgress),
     })
@@ -204,8 +205,8 @@ export const desktopApi = {
     return confirm(message, {
       title: 'Toolsy',
       kind: 'warning',
-      okLabel: 'Elimina',
-      cancelLabel: 'Annulla',
+      okLabel: messages().files.delete,
+      cancelLabel: messages().files.cancel,
     })
   },
 

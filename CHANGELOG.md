@@ -30,15 +30,16 @@ The format is inspired by [Keep a Changelog](https://keepachangelog.com/), and t
 
 ### Changed (interface)
 
+- The interface is now available in English, Italian, Spanish, French and German. It follows the language of the system, or the one chosen in Settings.
+- New dark theme. It follows the system too, or the choice made in Settings.
 - New logo and app icon.
-- New light interface with a collapsible sidebar.
+- New interface with a collapsible sidebar.
 - Convert several images at once, from the file dialog or by dropping them anywhere in the window.
 - Each converted image shows how much its size changed, and can be converted again with other options.
 - The last format and quality are remembered. Shortcuts: Cmd/Ctrl+O to add files, Cmd/Ctrl+Enter to convert.
 - My Files is now a gallery with thumbnails.
 - Errors while saving the output folder or managing files are now shown.
 - The app no longer loads fonts from the internet.
-- Removed the language setting, which had no effect.
 
 ### Fixed
 
