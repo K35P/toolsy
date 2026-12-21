@@ -10,6 +10,8 @@ import type {
   ConvertedFileInfo,
   FolderPickerResult,
   ImageEdits,
+  ImageMetadata,
+  MetadataRemoval,
   PdfOutput,
   ResizeTarget,
   WatermarkSource,
@@ -128,6 +130,17 @@ export const desktopApi = {
   async getWatermarkPreview(source: WatermarkSource): Promise<ArrayBuffer> {
     ensureDesktopRuntime()
     return invoke('watermark_preview', { source })
+  },
+
+  async getMetadata(filePath: string): Promise<ImageMetadata> {
+    ensureDesktopRuntime()
+    return invoke('read_metadata', { filePath })
+  },
+
+  /** The image is not compressed again. */
+  async removeMetadata(filePath: string, removal: MetadataRemoval): Promise<ConversionResult> {
+    ensureDesktopRuntime()
+    return invoke('remove_metadata', { inputPath: filePath, removal })
   },
 
   /** PNG bytes of a small preview. */

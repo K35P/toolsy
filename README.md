@@ -59,6 +59,7 @@ xattr -cr /Applications/Toolsy.app
 - **Compression** in the same format, by quality or down to a maximum size (lossless PNG included)
 - **Resizing** by pixels, percentage or ready-made social media sizes
 - **Editing**: crop, rotate, mirror, and add a text or logo watermark to one or many images
+- **Metadata**: see what a photo reveals (location, date, camera) and remove it with no quality loss, HEIC included
 - **PDF pages**: merge PDFs and images, reorder, rotate, extract, split, or export pages as images
 - **Size change at a glance** for every image, and one click to try another format or quality
 - **Quality control** for JPEG, WebP, AVIF and TIFF (PNG and TIFF with transparency stay lossless)
@@ -68,13 +69,11 @@ xattr -cr /Applications/Toolsy.app
 - **Remembers your choices**: last format and quality, output folder, sidebar state
 - **Keyboard shortcuts**: <kbd>⌘</kbd>/<kbd>Ctrl</kbd> + <kbd>O</kbd> to add images, <kbd>⌘</kbd>/<kbd>Ctrl</kbd> + <kbd>Enter</kbd> to convert
 
-Coming next: photo metadata.
-
 ### Supported formats
 
 | Direction | Formats |
 |-----------|---------|
-| **Input** | JPEG, PNG, WebP, AVIF, TIFF, SVG (static), PDF (PDF tool only) |
+| **Input** | JPEG, PNG, WebP, AVIF, TIFF, SVG (static), PDF (PDF tool only), HEIC (metadata tool only) |
 | **Output** | JPEG, PNG, WebP, AVIF, TIFF, PDF |
 
 ---

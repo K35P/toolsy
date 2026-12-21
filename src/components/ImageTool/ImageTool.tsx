@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { desktopApi } from '@/api/desktop'
 import DropZone from '@/components/DropZone'
 import RunButton from '@/components/RunButton'
-import type { ImageQueue } from '@/tools/createImageQueue'
+import type { ImageQueue, QueueItem } from '@/tools/createImageQueue'
 import { errorMessage } from '@/utils/fileManager'
 import { useShortcuts } from '@/utils/platform'
 import FileList from './FileList'
@@ -12,15 +12,27 @@ interface ImageToolProps<Options> {
   title: string
   /** Verb of the main button, e.g. "Converti". */
   action: string
+  /** Label of the main button with more than one file. */
+  actionMany?: (count: number) => string
   /** Accepted formats, as shown to the user. */
   formats: string
   queue: ImageQueue<Options>
+  /** Shown below each file of the list. */
+  renderDetails?: (item: QueueItem<unknown>) => ReactNode
   /** Option fields, disabled while files are being processed. */
   children: ReactNode
 }
 
 /** Page layout shared by the tools that turn each image into one file. */
-export default function ImageTool<Options>({ title, action, formats, queue, children }: ImageToolProps<Options>) {
+export default function ImageTool<Options>({
+  title,
+  action,
+  actionMany = (count) => `${action} ${count} immagini`,
+  formats,
+  queue,
+  renderDetails,
+  children,
+}: ImageToolProps<Options>) {
   const { items, pending, progress, notice, setNotice, addFiles, run } = queue
 
   const chooseFiles = async () => {
@@ -38,7 +50,7 @@ export default function ImageTool<Options>({ title, action, formats, queue, chil
   const label = progress
     ? `File ${progress.current} di ${progress.total}…`
     : pending.length > 1
-      ? `${action} ${pending.length} immagini`
+      ? actionMany(pending.length)
       : pending[0]?.status === 'error'
         ? 'Riprova'
         : action
@@ -56,7 +68,7 @@ export default function ImageTool<Options>({ title, action, formats, queue, chil
               onChoose={chooseFiles}
             />
           ) : (
-            <FileList queue={queue} onChoose={chooseFiles} />
+            <FileList queue={queue} onChoose={chooseFiles} renderDetails={renderDetails} />
           )}
           {notice && <p role="alert" className="mt-3 px-1 text-red-700">{notice}</p>}
           {items.length === 0 && <RecentStrip onError={setNotice} />}

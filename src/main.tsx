@@ -6,11 +6,21 @@ import { GlobalProvider } from './context/GlobalContext'
 import { CompressProvider } from './tools/compress'
 import { ConvertProvider } from './tools/convert'
 import { EditProvider } from './tools/edit'
+import { MetadataProvider } from './tools/metadata'
 import { PdfProvider } from './tools/pdf'
 import { ResizeProvider } from './tools/resize'
 import './index.css'
 
-const providers = [GlobalProvider, ConvertProvider, CompressProvider, ResizeProvider, EditProvider, PdfProvider, BrowserRouter]
+const providers = [
+  GlobalProvider,
+  ConvertProvider,
+  CompressProvider,
+  ResizeProvider,
+  EditProvider,
+  MetadataProvider,
+  PdfProvider,
+  BrowserRouter,
+]
 
 ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
   <React.StrictMode>

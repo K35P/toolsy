@@ -25,12 +25,13 @@ The format is inspired by [Keep a Changelog](https://keepachangelog.com/), and t
 - **Compress**: makes images lighter in the same format, by quality or down to a maximum size. PNG files can also be compressed without any loss.
 - **Resize**: by pixels, percentage or ready-made sizes for social media, keeping the proportions or cutting the excess.
 - **Edit**: crops, rotates and mirrors images, and signs them with a text or logo watermark. The preview shows the final result.
+- **Metadata**: shows what photos reveal (location, date, camera, author) and removes all of it, or the location only, without compressing the image again. Works on HEIC photos too.
 - **PDF**: merges PDF files and images, and reorders, rotates, extracts or splits their pages, also into JPEG or PNG images.
 
 ### Changed (interface)
 
 - New logo and app icon.
-- New light interface with a collapsible sidebar; tools that are not available yet are listed under "In arrivo".
+- New light interface with a collapsible sidebar.
 - Convert several images at once, from the file dialog or by dropping them anywhere in the window.
 - Each converted image shows how much its size changed, and can be converted again with other options.
 - The last format and quality are remembered. Shortcuts: Cmd/Ctrl+O to add files, Cmd/Ctrl+Enter to convert.
