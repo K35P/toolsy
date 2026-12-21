@@ -76,7 +76,7 @@ const en = {
     maxSize: 'Maximum size',
     commonSizes: 'Common sizes',
     lossless: 'PNG files are compressed without any loss.',
-    qualityHint: 'The format stays the same, metadata is removed.',
+    qualityHint: 'The format stays the same, only HEIC becomes JPEG. Metadata is removed.',
     sizeHint: 'If that is not possible, you get the smallest file.',
   },
   resize: {

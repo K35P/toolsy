@@ -27,6 +27,8 @@ The format is inspired by [Keep a Changelog](https://keepachangelog.com/), and t
 - **Edit**: crops, rotates and mirrors images, and signs them with a text or logo watermark. The preview shows the final result.
 - **Metadata**: shows what photos reveal (location, date, camera, author) and removes all of it, or the location only, without compressing the image again. Works on HEIC photos too.
 - **PDF**: merges PDF files and images, and reorders, rotates, extracts or splits their pages, also into JPEG or PNG images.
+- **HEIC photos**, the format of the iPhone, can be opened in every tool. They are saved as JPEG (PNG when transparent) by the tools that keep the format.
+- Compress and Resize now also remove the metadata, location included, of files that are already small enough or of the right size.
 
 ### Changed (interface)
 

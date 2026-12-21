@@ -1,5 +1,9 @@
 use crate::{
-    commands::{decode_input, encode_image, run_tool, ConversionResult, ToolOutput},
+    commands::{
+        decode_input, encode_image, kept_format, lowercase_extension, run_tool, ConversionResult,
+        ToolOutput,
+    },
+    metadata::{remove, Removal},
     settings::SettingsStore,
 };
 use image::{codecs::webp::WebPDecoder, DynamicImage, GenericImageView};
@@ -23,13 +27,6 @@ pub async fn compress_image(
     .await
 }
 
-pub(crate) fn lowercase_extension(path: &Path) -> String {
-    path.extension()
-        .and_then(|extension| extension.to_str())
-        .unwrap_or_default()
-        .to_ascii_lowercase()
-}
-
 /// Tools that re-encode a single frame would silently drop the animation.
 pub(crate) fn reject_animation(data: &[u8]) -> Result<(), String> {
     let animated_webp =
@@ -49,12 +46,12 @@ fn is_animated_png(data: &[u8]) -> bool {
             .any(|name| name == b"acTL")
 }
 
-/// Keeps the format. With `max_bytes` it uses the best quality that fits, or the smallest file.
+/// Keeps the format, when it can be written. With `max_bytes` it uses the best quality that fits, or the smallest file.
 fn compress(input: &Path, quality: u8, max_bytes: Option<u64>) -> Result<ToolOutput, String> {
     let extension = lowercase_extension(input);
     if !matches!(
         extension.as_str(),
-        "jpg" | "jpeg" | "png" | "webp" | "avif" | "tif" | "tiff"
+        "jpg" | "jpeg" | "png" | "webp" | "avif" | "tif" | "tiff" | "heic" | "heif" | "hif"
     ) {
         return Err(format!("formatUnsupported: {extension}"));
     }
@@ -62,7 +59,7 @@ fn compress(input: &Path, quality: u8, max_bytes: Option<u64>) -> Result<ToolOut
     let original_size = original.len() as u64;
     if max_bytes.is_some_and(|max| original_size <= max) {
         return Ok(ToolOutput {
-            bytes: original,
+            bytes: without_metadata(original)?,
             extension,
         });
     }
@@ -71,13 +68,15 @@ fn compress(input: &Path, quality: u8, max_bytes: Option<u64>) -> Result<ToolOut
     let optimize_png =
         || oxipng::optimize_from_memory(&original, &png_options()).map_err(|e| e.to_string());
 
+    let mut format = extension.clone();
     let mut bytes = if extension == "png" && quality == 100 && max_bytes.is_none() {
         optimize_png()?
     } else {
         let image = decode_input(input)?;
-        let encode = |quality| match extension.as_str() {
+        format = kept_format(input, &image);
+        let encode = |quality| match format.as_str() {
             "png" => encode_png(&image, quality),
-            format => encode_image(&image, format, quality),
+            _ => encode_image(&image, &format, quality),
         };
         match max_bytes {
             Some(max) => fit_in(max, encode)?,
@@ -89,12 +88,21 @@ fn compress(input: &Path, quality: u8, max_bytes: Option<u64>) -> Result<ToolOut
         bytes = optimize_png()?;
     }
     // Already optimized files can only grow: keep them as they are.
-    let bytes = if bytes.len() as u64 >= original_size {
-        original
-    } else {
-        bytes
-    };
-    Ok(ToolOutput { bytes, extension })
+    if bytes.len() as u64 >= original_size {
+        return Ok(ToolOutput {
+            bytes: without_metadata(original)?,
+            extension,
+        });
+    }
+    Ok(ToolOutput {
+        bytes,
+        extension: format,
+    })
+}
+
+/// For originals whose pixels are kept as they are: encoding would have removed the metadata.
+pub(crate) fn without_metadata(original: Vec<u8>) -> Result<Vec<u8>, String> {
+    remove(original, Removal::All)
 }
 
 fn fit_in(
@@ -267,6 +275,18 @@ mod tests {
         fs::write(&path, encode_image(&sample(), "jpg", 10).unwrap()).unwrap();
         let output = compress(&path, 95, None).unwrap().bytes;
         assert_eq!(output, fs::read(&path).unwrap());
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn metadata_is_removed_even_when_the_original_is_kept() {
+        let dir = test_dir("compress-metadata-test");
+        let path = dir.join("photo.jpg");
+        let photo = encode_image(&sample(), "jpg", 10).unwrap();
+        let comment = b"\xff\xfe\x00\x08secret";
+        fs::write(&path, [&photo[..2], comment, &photo[2..]].concat()).unwrap();
+        assert_eq!(compress(&path, 95, None).unwrap().bytes, photo);
+        assert_eq!(compress(&path, 95, Some(1 << 20)).unwrap().bytes, photo);
         fs::remove_dir_all(dir).unwrap();
     }
 

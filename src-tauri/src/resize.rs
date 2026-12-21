@@ -1,6 +1,9 @@
 use crate::{
-    commands::{decode_input, encode_image, run_tool, ConversionResult, ToolOutput},
-    compress::{lowercase_extension, reject_animation},
+    commands::{
+        decode_input, encode_image, kept_format, lowercase_extension, run_tool, ConversionResult,
+        ToolOutput,
+    },
+    compress::{reject_animation, without_metadata},
     settings::SettingsStore,
 };
 use fast_image_resize::{ResizeOptions, Resizer};
@@ -46,17 +49,21 @@ pub async fn resize_image(
 }
 
 fn resize(input: &Path, target: Target) -> Result<ToolOutput, String> {
-    let extension = lowercase_extension(input);
     let original = fs::read(input).map_err(|e| format!("fileUnreadable: {e}"))?;
     reject_animation(&original)?;
     let image = decode_input(input)?;
     let size = target_size(image.dimensions(), target)?;
-    let bytes = if size == image.dimensions() {
-        original
-    } else {
-        encode_image(&scale(&image, size)?, &extension, QUALITY)?
-    };
-    Ok(ToolOutput { bytes, extension })
+    if size == image.dimensions() {
+        return Ok(ToolOutput {
+            bytes: without_metadata(original)?,
+            extension: lowercase_extension(input),
+        });
+    }
+    let extension = kept_format(input, &image);
+    Ok(ToolOutput {
+        bytes: encode_image(&scale(&image, size)?, &extension, QUALITY)?,
+        extension,
+    })
 }
 
 fn target_size((width, height): (u32, u32), target: Target) -> Result<(u32, u32), String> {

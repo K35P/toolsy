@@ -2,8 +2,7 @@ mod container;
 mod tiff;
 
 use crate::{
-    commands::{run_tool, ConversionResult, ToolOutput},
-    compress::lowercase_extension,
+    commands::{lowercase_extension, run_tool, ConversionResult, ToolOutput},
     settings::SettingsStore,
 };
 use container::{rewrite, Action, Block};
@@ -78,7 +77,7 @@ fn is_tiff(data: &[u8]) -> bool {
     data.starts_with(b"II*\0") || data.starts_with(b"MM\0*")
 }
 
-fn remove(data: Vec<u8>, removal: Removal) -> Result<Vec<u8>, String> {
+pub(crate) fn remove(data: Vec<u8>, removal: Removal) -> Result<Vec<u8>, String> {
     let is_tiff_file = is_tiff(&data);
     rewrite(data, &mut |block, content| {
         Ok(match (block, removal) {

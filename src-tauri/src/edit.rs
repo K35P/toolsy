@@ -1,6 +1,6 @@
 use crate::{
-    commands::{decode_input, encode_image, run_tool, ConversionResult, ToolOutput},
-    compress::{lowercase_extension, reject_animation},
+    commands::{decode_input, encode_image, kept_format, run_tool, ConversionResult, ToolOutput},
+    compress::reject_animation,
     resize::{scale, QUALITY},
     settings::SettingsStore,
 };
@@ -104,10 +104,10 @@ pub async fn edit_image(
     edits: Edits,
 ) -> Result<ConversionResult, String> {
     run_tool(&app, &settings, input_path, move |input| {
-        let extension = lowercase_extension(input);
         let original = fs::read(input).map_err(|e| format!("fileUnreadable: {e}"))?;
         reject_animation(&original)?;
         let image = apply(decode_input(input)?, &edits)?;
+        let extension = kept_format(input, &image);
         Ok(ToolOutput {
             bytes: encode_image(&image, &extension, QUALITY)?,
             extension,
