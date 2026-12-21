@@ -1,12 +1,16 @@
 import { ArrowTopRightOnSquareIcon, FolderIcon } from '@heroicons/react/24/outline'
 import { useState } from 'react'
 import { desktopApi } from '@/api/desktop'
+import ChoiceGroup from '@/components/ChoiceGroup'
 import Logo from '@/components/Logo'
 import { useGlobalContext } from '@/context/GlobalContext'
+import { LANGUAGES, useMessages } from '@/i18n'
+import { THEMES } from '@/theme'
 import { errorMessage } from '@/utils/fileManager'
 
 export default function Settings() {
-  const { outputPath, saveOutputPath } = useGlobalContext()
+  const t = useMessages()
+  const { language, theme, saveLanguage, saveTheme, outputPath, saveOutputPath } = useGlobalContext()
   const [error, setError] = useState('')
 
   const run = async (action: () => Promise<unknown>) => {
@@ -14,7 +18,7 @@ export default function Settings() {
     try {
       await action()
     } catch (actionError) {
-      setError(errorMessage(actionError, 'Operazione non riuscita.'))
+      setError(errorMessage(actionError, t.failures.generic))
     }
   }
 
@@ -26,31 +30,56 @@ export default function Settings() {
 
   return (
     <div className="max-w-2xl">
-      <h1 className="page-title mb-5">Impostazioni</h1>
+      <h1 className="page-title mb-5">{t.nav.settings}</h1>
 
-      <section className="card p-5">
-        <h2 className="font-semibold">Cartella di destinazione</h2>
-        <p className="mt-0.5 text-muted">Qui vengono salvate le immagini convertite.</p>
-        <div className="mt-4 flex items-center gap-3 rounded-2xl border border-line bg-white/80 p-2 pl-4">
+      {error && <p role="alert" className="mb-4 px-1 text-danger">{error}</p>}
+
+      <section className="card grid grid-cols-2 gap-x-6 p-5">
+        <h2 className="col-span-2 mb-3 font-semibold">{t.settings.appearance}</h2>
+        <label>
+          <span className="mb-1.5 block text-xs text-muted">{t.settings.language}</span>
+          <select value={language} onChange={(event) => run(() => saveLanguage(event.target.value))} className="field select w-full">
+            <option value="system">{t.settings.system}</option>
+            {LANGUAGES.map(({ value, label }) => (
+              <option key={value} value={value}>{label}</option>
+            ))}
+          </select>
+        </label>
+        <div>
+          <p className="mb-1.5 text-xs text-muted">{t.settings.theme}</p>
+          <ChoiceGroup
+            name="theme"
+            label={t.settings.theme}
+            choices={THEMES.map((value) => ({ value, label: t.settings[value] }))}
+            value={THEMES.find((value) => value === theme) ?? null}
+            onChange={(value) => run(() => saveTheme(value))}
+            span={() => 2}
+          />
+        </div>
+      </section>
+
+      <section className="card mt-5 p-5">
+        <h2 className="font-semibold">{t.settings.folder}</h2>
+        <p className="mt-0.5 text-muted">{t.settings.folderHint}</p>
+        <div className="mt-4 flex items-center gap-3 rounded-2xl border border-line bg-surface/80 p-2 pl-4">
           <FolderIcon className="size-5 shrink-0 text-mint-600" />
           <span className="min-w-0 flex-1 truncate" title={outputPath || undefined}>
-            {outputPath || 'Scrivania / Toolsy Conversions'}
+            {outputPath || t.settings.defaultFolder}
           </span>
           {outputPath && (
             <button onClick={() => run(() => saveOutputPath(''))} className="btn px-3 py-2 text-muted enabled:hover:text-ink">
-              Ripristina
+              {t.common.reset}
             </button>
           )}
-          <button onClick={changeFolder} className="btn-mint px-3 py-2">Cambia…</button>
+          <button onClick={changeFolder} className="btn-mint px-3 py-2">{t.settings.change}</button>
         </div>
-        {error && <p role="alert" className="mt-3 text-red-700">{error}</p>}
       </section>
 
       <section className="card mt-5 flex items-center gap-4 p-5">
         <Logo />
         <div className="flex-1">
           <h2 className="font-semibold">Toolsy {__APP_VERSION__}</h2>
-          <p className="text-muted">Gratuito, open source e senza pubblicità.</p>
+          <p className="text-muted">{t.settings.about}</p>
         </div>
         <button onClick={() => run(() => desktopApi.openExternal('https://github.com/K35P/toolsy'))} className="btn-soft">
           GitHub <ArrowTopRightOnSquareIcon className="size-4" />

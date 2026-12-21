@@ -30,7 +30,7 @@ export default function ChoiceGroup<Value extends string>({
             onChange={() => onChange(choice.value)}
             className="peer sr-only"
           />
-          <span className="grid h-10 place-items-center rounded-xl border border-line bg-white/80 text-xs font-semibold transition-colors hover:border-mint-500 peer-checked:border-mint-500 peer-checked:bg-mint-100 peer-checked:text-mint-700 peer-focus-visible:ring-2 peer-focus-visible:ring-mint-500 peer-disabled:opacity-50">
+          <span className="grid h-10 place-items-center rounded-xl border border-line bg-surface/80 text-xs font-semibold transition-colors hover:border-mint-500 peer-checked:border-mint-500 peer-checked:bg-mint-100 peer-checked:text-mint-700 peer-focus-visible:ring-2 peer-focus-visible:ring-mint-500 peer-disabled:opacity-50">
             {choice.label}
           </span>
         </label>

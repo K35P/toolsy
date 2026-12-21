@@ -35,7 +35,7 @@ pub(crate) fn reject_animation(data: &[u8]) -> Result<(), String> {
     let animated_webp =
         WebPDecoder::new(Cursor::new(data)).is_ok_and(|decoder| decoder.has_animation());
     if animated_webp || is_animated_png(data) {
-        return Err("Le immagini animate non sono supportate".into());
+        return Err("animatedUnsupported".into());
     }
     Ok(())
 }
@@ -56,9 +56,9 @@ fn compress(input: &Path, quality: u8, max_bytes: Option<u64>) -> Result<ToolOut
         extension.as_str(),
         "jpg" | "jpeg" | "png" | "webp" | "avif" | "tif" | "tiff"
     ) {
-        return Err(format!("Formato non supportato: {extension}"));
+        return Err(format!("formatUnsupported: {extension}"));
     }
-    let original = fs::read(input).map_err(|e| format!("Impossibile leggere il file: {e}"))?;
+    let original = fs::read(input).map_err(|e| format!("fileUnreadable: {e}"))?;
     let original_size = original.len() as u64;
     if max_bytes.is_some_and(|max| original_size <= max) {
         return Ok(ToolOutput {

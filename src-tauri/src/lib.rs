@@ -25,6 +25,17 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .manage(Mutex::new(SettingsStore::default()))
         .manage(Arc::new(pdf::PdfCache::default()))
+        .setup(|app| {
+            // Before the page is drawn, or it would flash with the wrong colors.
+            let state = app.state::<Mutex<SettingsStore>>();
+            if let Ok(mut store) = state.lock() {
+                if let Err(error) = store.load(app.handle()) {
+                    eprintln!("{error}");
+                }
+                settings::apply_theme(app.handle(), &store.0.theme);
+            }
+            Ok(())
+        })
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                 #[cfg(target_os = "macos")]
@@ -62,7 +73,7 @@ pub fn run() {
             commands::set_side_panel_state,
         ])
         .build(tauri::generate_context!())
-        .expect("impossibile inizializzare Toolsy")
+        .expect("could not start Toolsy")
         .run(|app, event| {
             #[cfg(target_os = "macos")]
             if let tauri::RunEvent::Reopen { .. } = event {

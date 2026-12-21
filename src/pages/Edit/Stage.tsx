@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
+import { useMessages } from '@/i18n'
 import { ratioValue, type EditItem, type Watermark } from '@/tools/edit'
 import { moveCrop, resizeCrop, type Crop, type Handle, type Size } from '@/utils/crop'
 
@@ -43,6 +44,7 @@ interface StageProps {
 
 /** Preview of the image, with the area to keep and the watermark on top. */
 export default function Stage({ item, url, image, watermark, mark, isLocked, onCrop }: StageProps) {
+  const t = useMessages()
   const container = useRef<HTMLDivElement>(null)
   const [space, setSpace] = useState<Size>({ width: 0, height: 0 })
   const drag = useRef<{ handle: Handle | null; x: number; y: number; crop: Crop } | null>(null)
@@ -116,7 +118,7 @@ export default function Stage({ item, url, image, watermark, mark, isLocked, onC
           <div
             role="group"
             tabIndex={0}
-            aria-label="Area da tenere: frecce per spostarla, Maiusc e frecce per ridimensionarla"
+            aria-label={t.edit.area}
             onPointerDown={(event) => startDrag(event, null)}
             onPointerMove={handleMove}
             onPointerUp={stopDrag}

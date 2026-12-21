@@ -12,7 +12,7 @@
 
 [Download](#download) · [Features](#features) · [Build from source](#getting-started) · [Changelog](CHANGELOG.md)
 
-<img src=".github/assets/convert.webp" width="100%" alt="Toolsy after converting five images to WebP, with the size saved on each one" />
+<img src=".github/assets/convert.webp" width="100%" alt="Toolsy after converting five images to WebP, half in the light theme and half in the dark one" />
 
 </div>
 
@@ -26,7 +26,7 @@ Convert, compress, resize and edit images, clean their metadata, and put PDF pag
 | **Drop images anywhere in the window** | **Browse what you created** |
 | <img src=".github/assets/start.webp" alt="Toolsy start screen with the drop area, format options and recent files" /> | <img src=".github/assets/my-files.webp" alt="My Files gallery with image thumbnails" /> |
 
-<sub>The interface is currently in Italian.</sub>
+<sub>Light or dark, in English, Italian, Spanish, French and German.</sub>
 
 ## Download
 
@@ -57,6 +57,7 @@ xattr -cr /Applications/Toolsy.app
 
 ## Features
 
+- **Five languages** (English, Italian, Spanish, French, German), and a **light and a dark theme**. Both follow your system, or your choice in Settings
 - **Batch conversion** to JPEG, PNG, WebP, AVIF and TIFF, by drag and drop or from the file dialog
 - **Compression** in the same format, by quality or down to a maximum size (lossless PNG included)
 - **Resizing** by pixels, percentage or ready-made social media sizes

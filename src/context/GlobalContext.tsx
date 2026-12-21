@@ -1,7 +1,16 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useLayoutEffect, useState, type ReactNode } from 'react'
 import { desktopApi } from '@/api/desktop'
+import { applyLanguage } from '@/i18n'
+import { applyTheme } from '@/theme'
 
 interface GlobalContextValue {
+  /** "system" or a language. */
+  language: string
+  /** "system", "light" or "dark". */
+  theme: string
+  /** Shows the change at once. Rejects when it cannot be saved. */
+  saveLanguage: (language: string) => Promise<void>
+  saveTheme: (theme: string) => Promise<void>
   outputPath: string
   isSidebarCollapsed: boolean
   toggleSidebar: () => void
@@ -12,6 +21,9 @@ interface GlobalContextValue {
 const GlobalContext = createContext<GlobalContextValue | null>(null)
 
 export function GlobalProvider({ children }: { children: ReactNode }) {
+  const [isReady, setIsReady] = useState(false)
+  const [language, setLanguage] = useState('system')
+  const [theme, setTheme] = useState('system')
   const [outputPath, setOutputPath] = useState('')
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false)
 
@@ -19,18 +31,37 @@ export function GlobalProvider({ children }: { children: ReactNode }) {
     desktopApi
       .getSettings()
       .then((settings) => {
+        setLanguage(settings.language)
+        setTheme(settings.theme)
         setOutputPath(settings.outputPath)
         setIsSidebarCollapsed(settings.sidePanelCollapsed)
       })
-      .catch((error) => console.error('Errore nel caricare le impostazioni:', error))
+      .catch((error) => console.error('Settings not loaded:', error))
+      .finally(() => setIsReady(true))
   }, [])
+
+  // Before drawing, so that the first frame is already right.
+  useLayoutEffect(() => applyLanguage(language), [language])
+  useLayoutEffect(() => {
+    if (isReady) applyTheme(theme)
+  }, [isReady, theme])
+
+  const saveLanguage = async (value: string) => {
+    setLanguage(value)
+    await desktopApi.updateSettings({ language: value })
+  }
+
+  const saveTheme = async (value: string) => {
+    setTheme(value)
+    await desktopApi.updateSettings({ theme: value })
+  }
 
   const toggleSidebar = () => {
     const collapsed = !isSidebarCollapsed
     setIsSidebarCollapsed(collapsed)
     desktopApi
       .setSidePanelState(collapsed)
-      .catch((error) => console.error('Errore nel salvare lo stato della barra laterale:', error))
+      .catch((error) => console.error('Sidebar state not saved:', error))
   }
 
   const saveOutputPath = async (path: string) => {
@@ -39,8 +70,12 @@ export function GlobalProvider({ children }: { children: ReactNode }) {
     setOutputPath(normalized)
   }
 
+  if (!isReady) return null
+
   return (
-    <GlobalContext.Provider value={{ outputPath, isSidebarCollapsed, toggleSidebar, saveOutputPath }}>
+    <GlobalContext.Provider
+      value={{ language, theme, saveLanguage, saveTheme, outputPath, isSidebarCollapsed, toggleSidebar, saveOutputPath }}
+    >
       {children}
     </GlobalContext.Provider>
   )

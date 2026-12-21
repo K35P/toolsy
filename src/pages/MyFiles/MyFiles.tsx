@@ -3,10 +3,12 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { desktopApi } from '@/api/desktop'
 import Thumbnail from '@/components/Thumbnail'
+import { messages, useMessages } from '@/i18n'
 import type { ConvertedFileInfo } from '@/types/desktop-api'
 import { errorMessage, formatFileSize, formatRelativeTime, sortFiles, type SortKey } from '@/utils/fileManager'
 
 export default function MyFiles() {
+  const t = useMessages()
   const [files, setFiles] = useState<ConvertedFileInfo[] | null>(null)
   const [error, setError] = useState('')
   const [search, setSearch] = useState('')
@@ -29,7 +31,7 @@ export default function MyFiles() {
 
   useEffect(() => {
     // The folder can change outside the app, so reload when the window is used again.
-    const load = () => void run(loadFiles, 'Errore nel caricare i file convertiti.')
+    const load = () => void run(loadFiles, messages().failures.loadFiles)
     load()
     window.addEventListener('focus', load)
     return () => window.removeEventListener('focus', load)
@@ -37,10 +39,10 @@ export default function MyFiles() {
 
   const deleteFile = (path: string) =>
     run(async () => {
-      if (!(await desktopApi.confirmDelete('Sei sicuro di voler eliminare questo file?'))) return
+      if (!(await desktopApi.confirmDelete(t.files.confirmDelete))) return
       await desktopApi.deleteConvertedFile(path)
       await loadFiles()
-    }, "Errore nell'eliminare il file.")
+    }, t.failures.deleteFile)
 
   const query = search.trim().toLowerCase()
   const visible = sortFiles((files ?? []).filter((file) => file.name.toLowerCase().includes(query)), sortBy)
@@ -49,10 +51,10 @@ export default function MyFiles() {
     <div className="flex min-h-full flex-col pb-1">
       <header className="mb-5 flex items-center justify-between gap-4">
         <h1 className="page-title">
-          I miei file {files && files.length > 0 && <span className="font-normal text-muted">{files.length}</span>}
+          {t.nav.files} {files && files.length > 0 && <span className="font-normal text-muted">{files.length}</span>}
         </h1>
-        <button onClick={() => run(desktopApi.openConversionsFolder, "Errore nell'aprire la cartella.")} className="btn-soft">
-          <FolderOpenIcon className="size-5" /> Apri cartella
+        <button onClick={() => run(desktopApi.openConversionsFolder, t.failures.openFolder)} className="btn-soft">
+          <FolderOpenIcon className="size-5" /> {t.common.openFolder}
         </button>
       </header>
 
@@ -62,32 +64,32 @@ export default function MyFiles() {
             <MagnifyingGlassIcon className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
             <input
               type="search"
-              aria-label="Cerca file"
-              placeholder="Cerca per nome…"
+              aria-label={t.files.search}
+              placeholder={t.files.searchPlaceholder}
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               className="field w-full pl-9"
             />
           </div>
-          <select aria-label="Ordina per" value={sortBy} onChange={(event) => setSortBy(event.target.value as SortKey)} className="field select">
-            <option value="modified">Più recenti</option>
-            <option value="name">Nome</option>
-            <option value="size">Più pesanti</option>
+          <select aria-label={t.files.sort} value={sortBy} onChange={(event) => setSortBy(event.target.value as SortKey)} className="field select">
+            <option value="modified">{t.files.newest}</option>
+            <option value="name">{t.files.name}</option>
+            <option value="size">{t.files.largest}</option>
           </select>
         </div>
       )}
 
-      {error && <p role="alert" className="mb-4 px-1 text-red-700">{error}</p>}
+      {error && <p role="alert" className="mb-4 px-1 text-danger">{error}</p>}
 
       {files && visible.length === 0 && (
         <div className="grid flex-1 place-content-center justify-items-center gap-3 py-16 text-center text-muted">
           <PhotoIcon className="size-12 opacity-40" />
           {query ? (
-            <p>Nessun file trovato per "{search.trim()}"</p>
+            <p>{t.files.noResults(search.trim())}</p>
           ) : (
             <>
-              <p>I file che crei compariranno qui.</p>
-              <Link to="/" className="btn-primary">Converti un'immagine</Link>
+              <p>{t.files.empty}</p>
+              <Link to="/" className="btn-primary">{t.files.start}</Link>
             </>
           )}
         </div>
@@ -97,9 +99,9 @@ export default function MyFiles() {
         {visible.map((file) => (
           <li key={file.path} className="group relative min-w-0">
             <button
-              onClick={() => run(() => desktopApi.openConvertedFile(file.path), "Errore nell'aprire il file.")}
-              title={`Apri ${file.name}`}
-              className="card block w-full overflow-hidden p-1.5 text-left transition hover:-translate-y-0.5 hover:bg-white"
+              onClick={() => run(() => desktopApi.openConvertedFile(file.path), t.failures.openFile)}
+              title={t.common.openFile(file.name)}
+              className="card block w-full overflow-hidden p-1.5 text-left transition hover:-translate-y-0.5 hover:bg-surface"
             >
               <Thumbnail
                 path={file.path}
@@ -118,9 +120,9 @@ export default function MyFiles() {
             {!file.isDirectory && (
               <button
                 onClick={() => deleteFile(file.path)}
-                aria-label={`Elimina ${file.name}`}
-                title="Elimina"
-                className="absolute right-3 top-3 grid size-8 place-items-center rounded-lg bg-white/90 text-ink opacity-0 shadow transition hover:text-red-700 focus-visible:opacity-100 group-hover:opacity-100"
+                aria-label={t.files.deleteFile(file.name)}
+                title={t.files.delete}
+                className="absolute right-3 top-3 grid size-8 place-items-center rounded-lg bg-surface/90 text-ink opacity-0 shadow transition hover:text-danger focus-visible:opacity-100 group-hover:opacity-100"
               >
                 <TrashIcon className="size-4" />
               </button>

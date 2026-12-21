@@ -18,7 +18,7 @@ export default function RunButton({ label, onClick, disabled, progress }: RunBut
     >
       {progress !== null && (
         <span
-          className="absolute inset-y-0 left-0 bg-white/25 transition-[width] duration-300"
+          className="absolute inset-y-0 left-0 bg-surface/25 transition-[width] duration-300"
           style={{ width: `${progress * 100}%` }}
         />
       )}

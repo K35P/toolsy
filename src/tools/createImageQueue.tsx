@@ -1,4 +1,5 @@
 import { createContext, useContext, useRef, useState, type ReactNode } from 'react'
+import { messages } from '@/i18n'
 import type { ConversionResult } from '@/types/desktop-api'
 import { errorMessage, fileExtension } from '@/utils/fileManager'
 
@@ -88,13 +89,7 @@ export function createImageQueue<Options>(definition: ToolDefinition<Options>) {
         return [...current, ...added.filter((item) => !queued.has(item.path))]
       })
       const rejected = paths.filter((path) => !isSupported(path)).length
-      setNotice(
-        rejected === 0
-          ? ''
-          : rejected === 1
-            ? 'Un file ignorato: formato non supportato.'
-            : `${rejected} file ignorati: formato non supportato.`,
-      )
+      setNotice(rejected === 0 ? '' : messages().common.ignored(rejected))
     }
 
     const removeItem = (id: number) => {
@@ -125,7 +120,7 @@ export function createImageQueue<Options>(definition: ToolDefinition<Options>) {
         try {
           patch(item.id, { status: 'done', result: await definition.process(item.path, options) })
         } catch (error) {
-          patch(item.id, { status: 'error', error: errorMessage(error, 'Operazione non riuscita') })
+          patch(item.id, { status: 'error', error: errorMessage(error, messages().failures.generic) })
         }
       }
       setProgress(null)

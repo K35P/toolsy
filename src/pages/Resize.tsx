@@ -1,20 +1,22 @@
 import ChoiceGroup from '@/components/ChoiceGroup'
 import ImageTool from '@/components/ImageTool/ImageTool'
 import NumberField from '@/components/NumberField'
+import { useMessages } from '@/i18n'
 import { useResizeQueue } from '@/tools/resize'
 
 const SIZE_PRESETS = [
-  { name: 'Post quadrato', width: 1080, height: 1080 },
-  { name: 'Post verticale', width: 1080, height: 1350 },
-  { name: 'Storia o reel', width: 1080, height: 1920 },
-  { name: 'Miniatura video', width: 1280, height: 720 },
+  { name: 'square', width: 1080, height: 1080 },
+  { name: 'portrait', width: 1080, height: 1350 },
+  { name: 'story', width: 1080, height: 1920 },
+  { name: 'video', width: 1280, height: 720 },
   { name: 'Full HD', width: 1920, height: 1080 },
   { name: '4K', width: 3840, height: 2160 },
-]
+] as const
 
 const PERCENT_PRESETS = ['25', '50', '75'].map((value) => ({ value, label: `${value}%` }))
 
 export default function Resize() {
+  const t = useMessages()
   const queue = useResizeQueue()
   const { options, setOptions } = queue
   const { mode, percent, width, height, crop, enlarge } = options
@@ -22,14 +24,14 @@ export default function Resize() {
   const preset = SIZE_PRESETS.findIndex((item) => item.width === width && item.height === height)
 
   return (
-    <ImageTool title="Ridimensiona immagini" action="Ridimensiona" formats="JPEG, PNG, WebP, AVIF o TIFF" queue={queue}>
-      <h2 className="mb-2.5 font-semibold">Ridimensiona in</h2>
+    <ImageTool title={t.resize.title} action={t.resize.run} actionMany={t.resize.runMany} formats={['JPEG', 'PNG', 'WebP', 'AVIF', 'TIFF']} queue={queue}>
+      <h2 className="mb-2.5 font-semibold">{t.resize.by}</h2>
       <ChoiceGroup
         name="resize-mode"
-        label="Ridimensiona in"
+        label={t.resize.by}
         choices={[
-          { value: 'size', label: 'Pixel' },
-          { value: 'percent', label: 'Percentuale' },
+          { value: 'size', label: t.resize.pixels },
+          { value: 'percent', label: t.resize.percent },
         ]}
         value={mode}
         onChange={(newMode) => setOptions({ ...options, mode: newMode })}
@@ -39,7 +41,7 @@ export default function Resize() {
         {mode === 'percent' ? (
           <>
             <NumberField
-              label="Percentuale dell’originale"
+              label={t.resize.percentLabel}
               unit="%"
               value={percent}
               onChange={(value) => setOptions({ ...options, percent: value })}
@@ -47,7 +49,7 @@ export default function Resize() {
             <div className="mt-2">
               <ChoiceGroup
                 name="resize-percent"
-                label="Percentuali comuni"
+                label={t.resize.commonPercents}
                 choices={PERCENT_PRESETS}
                 value={PERCENT_PRESETS.some(({ value }) => Number(value) === percent) ? String(percent) : null}
                 onChange={(value) => setOptions({ ...options, percent: Number(value) })}
@@ -58,7 +60,7 @@ export default function Resize() {
         ) : (
           <>
             <select
-              aria-label="Misure pronte"
+              aria-label={t.resize.presets}
               value={preset}
               onChange={(event) => {
                 const chosen = SIZE_PRESETS[Number(event.target.value)]
@@ -66,16 +68,16 @@ export default function Resize() {
               }}
               className="field select w-full"
             >
-              <option value={-1}>Misure personalizzate</option>
+              <option value={-1}>{t.resize.custom}</option>
               {SIZE_PRESETS.map((item, index) => (
                 <option key={item.name} value={index}>
-                  {item.name} ({item.width}×{item.height})
+                  {item.name === 'Full HD' || item.name === '4K' ? item.name : t.resize[item.name]} ({item.width}×{item.height})
                 </option>
               ))}
             </select>
             <div className="mt-3 grid grid-cols-2 gap-2">
-              <NumberField label="Larghezza" unit="px" placeholder="Auto" value={width} onChange={(value) => setOptions({ ...options, width: value })} />
-              <NumberField label="Altezza" unit="px" placeholder="Auto" value={height} onChange={(value) => setOptions({ ...options, height: value })} />
+              <NumberField label={t.resize.width} unit="px" placeholder={t.resize.auto} value={width} onChange={(value) => setOptions({ ...options, width: value })} />
+              <NumberField label={t.resize.height} unit="px" placeholder={t.resize.auto} value={height} onChange={(value) => setOptions({ ...options, height: value })} />
             </div>
             <div className="mt-3 space-y-2">
               {hasBothSides && (
@@ -86,7 +88,7 @@ export default function Resize() {
                     onChange={(event) => setOptions({ ...options, crop: event.target.checked })}
                     className="size-4 accent-mint-600"
                   />
-                  Ritaglia per riempire
+                  {t.resize.crop}
                 </label>
               )}
               {!(hasBothSides && crop) && (
@@ -97,14 +99,14 @@ export default function Resize() {
                     onChange={(event) => setOptions({ ...options, enlarge: event.target.checked })}
                     className="size-4 accent-mint-600"
                   />
-                  Ingrandisci le più piccole
+                  {t.resize.enlarge}
                 </label>
               )}
             </div>
             <p className="mt-3 text-xs text-muted">
               {hasBothSides && crop
-                ? 'Misura esatta: le parti in eccesso vengono tagliate.'
-                : 'Le proporzioni restano quelle originali.'}
+                ? t.resize.cropHint
+                : t.resize.keepHint}
             </p>
           </>
         )}

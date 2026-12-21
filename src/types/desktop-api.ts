@@ -1,8 +1,11 @@
+import type { Messages } from '@/i18n/en'
 import type { Crop } from '@/utils/crop'
 
 export interface AppSettings {
+  /** "system" or a language of the interface. */
   language: string
   outputPath: string
+  /** "system", "light" or "dark". */
   theme: string
   sidePanelCollapsed: boolean
 }
@@ -41,10 +44,10 @@ export type MetadataRemoval = 'all' | 'location'
 export interface ImageMetadata {
   /** Latitude and longitude, north and east are positive. */
   location: [number, number] | null
-  fields: { label: string; value: string }[]
+  fields: { name: keyof Messages['metadata']['fields']; value: string }[]
   otherTags: number
   /** Kinds of metadata besides EXIF. */
-  blocks: string[]
+  blocks: (keyof Messages['metadata']['blocks'])[]
 }
 
 export interface PdfOutput {

@@ -134,7 +134,7 @@ impl Tiff<'_> {
 
 /// Removes the tags for which `remove` is true, from every page.
 pub fn remove_tags(data: &mut [u8], remove: &dyn Fn(u16) -> bool) -> Result<(), String> {
-    const DAMAGED: &str = "Metadati non leggibili";
+    const DAMAGED: &str = "metadataUnreadable";
     let is_big_endian = match data.get(..4) {
         Some(b"II*\0") => false,
         Some(b"MM\0*") => true,

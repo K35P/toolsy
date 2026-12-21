@@ -64,7 +64,7 @@ pub enum MarkSource {
 #[tauri::command]
 pub async fn edit_preview(file_path: PathBuf) -> Result<Response, String> {
     tauri::async_runtime::spawn_blocking(move || {
-        let original = fs::read(&file_path).map_err(|e| format!("File non leggibile: {e}"))?;
+        let original = fs::read(&file_path).map_err(|e| format!("fileUnreadable: {e}"))?;
         reject_animation(&original)?;
         let image = decode_input(&file_path)?;
         let (width, height) = image.dimensions();
@@ -80,7 +80,7 @@ pub async fn edit_preview(file_path: PathBuf) -> Result<Response, String> {
         Ok(Response::new(bytes))
     })
     .await
-    .map_err(|e| format!("Anteprima interrotta: {e}"))?
+    .map_err(|e| format!("interrupted: {e}"))?
 }
 
 /// PNG bytes of the watermark alone, without its opacity.
@@ -93,7 +93,7 @@ pub async fn watermark_preview(source: MarkSource) -> Result<Response, String> {
         encode_image(&mark.into(), "png", 100).map(Response::new)
     })
     .await
-    .map_err(|e| format!("Anteprima interrotta: {e}"))?
+    .map_err(|e| format!("interrupted: {e}"))?
 }
 
 #[tauri::command]
@@ -105,7 +105,7 @@ pub async fn edit_image(
 ) -> Result<ConversionResult, String> {
     run_tool(&app, &settings, input_path, move |input| {
         let extension = lowercase_extension(input);
-        let original = fs::read(input).map_err(|e| format!("File non leggibile: {e}"))?;
+        let original = fs::read(input).map_err(|e| format!("fileUnreadable: {e}"))?;
         reject_animation(&original)?;
         let image = apply(decode_input(input)?, &edits)?;
         Ok(ToolOutput {
@@ -192,7 +192,7 @@ impl Mark {
             }
             MarkSource::Logo { path } => decode_input(path)
                 .map(|logo| Self::Logo(DynamicImage::ImageRgba8(logo.into_rgba8())))
-                .map_err(|e| format!("Logo non leggibile: {e}")),
+                .map_err(|e| format!("logoUnreadable: {e}")),
         }
     }
 
@@ -214,8 +214,7 @@ impl Mark {
             Self::Logo(logo) => Ok(scale(logo, (width, height))?.into_rgba8()),
             Self::Text(tree) => {
                 let bounds = tree.root().abs_bounding_box();
-                let mut pixmap =
-                    Pixmap::new(width, height).ok_or("Impossibile disegnare la filigrana")?;
+                let mut pixmap = Pixmap::new(width, height).ok_or("watermarkFailed")?;
                 let factor = factor as f32;
                 let transform =
                     Transform::from_translate(-bounds.x(), -bounds.y()).post_scale(factor, factor);
@@ -228,8 +227,7 @@ impl Mark {
                         [color.red(), color.green(), color.blue(), color.alpha()]
                     })
                     .collect();
-                RgbaImage::from_raw(width, height, pixels)
-                    .ok_or_else(|| "Impossibile disegnare la filigrana".into())
+                RgbaImage::from_raw(width, height, pixels).ok_or_else(|| "watermarkFailed".into())
             }
         }
     }
@@ -284,11 +282,10 @@ fn text_outlines(text: &str, dark: bool) -> Result<Tree, String> {
         fontdb: database.clone(),
         ..Options::default()
     };
-    let tree =
-        Tree::from_str(&svg, &options).map_err(|e| format!("Testo non utilizzabile: {e}"))?;
+    let tree = Tree::from_str(&svg, &options).map_err(|e| format!("textUnusable: {e}"))?;
     let bounds = tree.root().abs_bounding_box();
     if !tree.root().has_children() || bounds.width() < 1.0 || bounds.height() < 1.0 {
-        return Err("Nessun carattere di sistema può scrivere questo testo".into());
+        return Err("fontMissing".into());
     }
     Ok(tree)
 }

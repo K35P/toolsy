@@ -1,13 +1,15 @@
 import { CheckIcon, ExclamationTriangleIcon, PlusIcon, XMarkIcon } from '@heroicons/react/24/outline'
 import Thumbnail from '@/components/Thumbnail'
+import { useMessages } from '@/i18n'
 import { useEdit } from '@/tools/edit'
 import { fileName } from '@/utils/fileManager'
 
 export default function Filmstrip({ onChoose }: { onChoose: () => void }) {
+  const t = useMessages()
   const { items, selected, pending, progress, select, removeItem } = useEdit()
 
   return (
-    <ul aria-label="Immagini" className="flex shrink-0 gap-2.5 overflow-x-auto border-t border-line px-4 py-3">
+    <ul aria-label={t.common.images} className="flex shrink-0 gap-2.5 overflow-x-auto border-t border-line px-4 py-3">
       {items.map((item) => {
         const name = fileName(item.path)
         const isSaved = item.result && !pending.includes(item)
@@ -24,17 +26,17 @@ export default function Filmstrip({ onChoose }: { onChoose: () => void }) {
             </button>
             {(isSaved || item.error) && (
               <span
-                className={`pointer-events-none absolute bottom-1 left-1 grid size-4 place-items-center rounded-full text-white ${item.error ? 'bg-red-700' : 'bg-mint-600'}`}
+                className={`pointer-events-none absolute bottom-1 left-1 grid size-4 place-items-center rounded-full text-on-ink ${item.error ? 'bg-danger' : 'bg-mint-600'}`}
               >
-                {item.error ? <ExclamationTriangleIcon className="size-3" /> : <CheckIcon aria-label="Salvata" className="size-3" />}
+                {item.error ? <ExclamationTriangleIcon className="size-3" /> : <CheckIcon aria-label={t.edit.saved} className="size-3" />}
               </span>
             )}
             <button
               onClick={() => removeItem(item.id)}
               disabled={progress !== null}
-              aria-label={`Togli ${name}`}
-              title="Togli"
-              className="absolute right-0 top-0 grid size-5 place-items-center rounded-full bg-white text-muted opacity-0 shadow transition-opacity hover:text-ink focus-visible:opacity-100 group-hover:opacity-100"
+              aria-label={t.common.removeFile(name)}
+              title={t.common.remove}
+              className="absolute right-0 top-0 grid size-5 place-items-center rounded-full bg-surface text-muted opacity-0 shadow transition-opacity hover:text-ink focus-visible:opacity-100 group-hover:opacity-100"
             >
               <XMarkIcon className="size-3" />
             </button>
@@ -44,8 +46,8 @@ export default function Filmstrip({ onChoose }: { onChoose: () => void }) {
       <li className="shrink-0">
         <button
           onClick={onChoose}
-          aria-label="Aggiungi immagini"
-          title="Aggiungi immagini"
+          aria-label={t.common.addImages}
+          title={t.common.addImages}
           className="m-0.5 grid size-[52px] place-items-center rounded-xl border border-dashed border-muted/50 text-muted hover:border-mint-500 hover:text-mint-700"
         >
           <PlusIcon className="size-5" />

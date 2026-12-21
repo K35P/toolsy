@@ -9,11 +9,13 @@ import {
 
 export type Icon = typeof ArrowPathIcon
 
-export const availableTools: { name: string; icon: Icon; path: string }[] = [
-  { name: 'Converti', icon: ArrowPathIcon, path: '/' },
-  { name: 'Comprimi', icon: ArrowsPointingInIcon, path: '/compress' },
-  { name: 'Ridimensiona', icon: ViewfinderCircleIcon, path: '/resize' },
-  { name: 'Modifica', icon: PencilSquareIcon, path: '/edit' },
-  { name: 'Metadati', icon: TagIcon, path: '/metadata' },
-  { name: 'PDF', icon: DocumentTextIcon, path: '/pdf' },
+type ToolId = 'convert' | 'compress' | 'resize' | 'edit' | 'metadata' | 'pdf'
+
+export const availableTools: { id: ToolId; icon: Icon; path: string }[] = [
+  { id: 'convert', icon: ArrowPathIcon, path: '/' },
+  { id: 'compress', icon: ArrowsPointingInIcon, path: '/compress' },
+  { id: 'resize', icon: ViewfinderCircleIcon, path: '/resize' },
+  { id: 'edit', icon: PencilSquareIcon, path: '/edit' },
+  { id: 'metadata', icon: TagIcon, path: '/metadata' },
+  { id: 'pdf', icon: DocumentTextIcon, path: '/pdf' },
 ]

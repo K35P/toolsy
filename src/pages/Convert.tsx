@@ -1,38 +1,32 @@
 import ChoiceGroup from '@/components/ChoiceGroup'
 import ImageTool from '@/components/ImageTool/ImageTool'
 import QualitySlider from '@/components/QualitySlider'
-import { OUTPUT_FORMATS, useConvertQueue, type OutputFormat } from '@/tools/convert'
-
-const FORMAT_HINTS: Record<OutputFormat, string> = {
-  jpeg: 'Compatibile ovunque, ideale per le foto.',
-  png: 'Senza perdita, mantiene la trasparenza.',
-  webp: 'Leggero, perfetto per il web.',
-  avif: 'Il più leggero, ma più lento da creare.',
-  tiff: 'Per la stampa e l’archiviazione.',
-}
+import { useMessages } from '@/i18n'
+import { OUTPUT_FORMATS, useConvertQueue } from '@/tools/convert'
 
 export default function Convert() {
+  const t = useMessages()
   const queue = useConvertQueue()
   const { options, setOptions } = queue
   const isLossless = options.format === 'png'
 
   return (
-    <ImageTool title="Converti immagini" action="Converti" formats="JPEG, PNG, WebP, AVIF, TIFF o SVG" queue={queue}>
-      <h2 className="mb-2.5 font-semibold">Converti in</h2>
+    <ImageTool title={t.convert.title} action={t.convert.run} actionMany={t.convert.runMany} formats={['JPEG', 'PNG', 'WebP', 'AVIF', 'TIFF', 'SVG']} queue={queue}>
+      <h2 className="mb-2.5 font-semibold">{t.convert.to}</h2>
       <ChoiceGroup
         name="format"
-        label="Formato"
+        label={t.common.format}
         choices={OUTPUT_FORMATS.map((format) => ({ value: format, label: format.toUpperCase() }))}
         value={options.format}
         onChange={(format) => setOptions({ ...options, format })}
         span={(index) => (index < 3 ? 2 : 3)}
       />
-      <p className="mb-4 mt-2.5 min-h-8 text-xs text-muted">{FORMAT_HINTS[options.format]}</p>
+      <p className="mb-4 mt-2.5 min-h-8 text-xs text-muted">{t.convert.hints[options.format]}</p>
       <QualitySlider
         value={isLossless ? 100 : options.quality}
         onChange={(quality) => setOptions({ ...options, quality })}
         disabled={isLossless}
-        valueLabel={isLossless ? 'Massima' : undefined}
+        valueLabel={isLossless ? t.convert.highest : undefined}
       />
     </ImageTool>
   )

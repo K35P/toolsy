@@ -1,17 +1,24 @@
+const color = (name) => `rgb(var(--${name}) / <alpha-value>)`
+
 /** @type {import('tailwindcss').Config} */
 export default {
   content: ['./index.html', './src/**/*.{js,ts,jsx,tsx}'],
   theme: {
     extend: {
+      // Defined in src/index.css, for the light and the dark theme.
       colors: {
-        ink: '#0c0d10',
-        muted: '#5f6472',
-        line: '#e2e3ea',
-        mint: { 50: '#effcf8', 100: '#d5f7ee', 200: '#b0f0e0', 300: '#8ae6d2', 500: '#12b886', 600: '#0a8f69', 700: '#086b50' },
+        ink: color('ink'),
+        'on-ink': color('on-ink'),
+        muted: color('muted'),
+        line: color('line'),
+        surface: color('surface'),
+        edge: color('edge'),
+        well: color('well'),
+        danger: color('danger'),
+        warn: { 100: color('warn-100'), 700: color('warn-700') },
+        mint: Object.fromEntries([50, 100, 200, 300, 500, 600, 700].map((shade) => [shade, color(`mint-${shade}`)])),
       },
-      boxShadow: {
-        card: '0 1px 2px rgba(20,22,40,.04), 0 8px 24px -12px rgba(20,22,40,.10)',
-      },
+      boxShadow: { card: 'var(--shadow-card)' },
       borderRadius: { card: '20px' },
     },
   },
