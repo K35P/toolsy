@@ -16,11 +16,13 @@
 
 </div>
 
-Convert, compress and resize images, and put PDF pages in order. Toolsy is a free, open source desktop app for macOS, Windows and Linux: no uploads, no account, and it works offline.
+Convert, compress, resize and edit images, clean their metadata, and put PDF pages in order. Toolsy is a free, open source desktop app for macOS, Windows and Linux: no uploads, no account, and it works offline.
 
 | Compress down to the size you need | Merge, reorder and split PDF pages |
 |:---:|:---:|
 | <img src=".github/assets/compress.webp" alt="Toolsy after compressing five images under 500 KB each" /> | <img src=".github/assets/pdf.webp" alt="PDF tool with the pages of a document and two pictures" /> |
+| **Crop, rotate and sign your images** | **See what a photo reveals, and remove it** |
+| <img src=".github/assets/edit.webp" alt="Image editor with a 16:9 crop and a text watermark" /> | <img src=".github/assets/metadata.webp" alt="Metadata of an iPhone photo, with its location, camera, date and author" /> |
 | **Drop images anywhere in the window** | **Browse what you created** |
 | <img src=".github/assets/start.webp" alt="Toolsy start screen with the drop area, format options and recent files" /> | <img src=".github/assets/my-files.webp" alt="My Files gallery with image thumbnails" /> |
 
