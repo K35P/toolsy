@@ -2,7 +2,8 @@ import { Navigate, Route, Routes } from 'react-router'
 import DropOverlay from './components/DropOverlay'
 import Sidebar from './components/Sidebar'
 import TopBar from './components/TopBar'
-import Convert from './pages/Convert/Convert'
+import Compress from './pages/Compress'
+import Convert from './pages/Convert'
 import MyFiles from './pages/MyFiles/MyFiles'
 import Settings from './pages/Settings/Settings'
 
@@ -16,6 +17,7 @@ export default function App() {
           <div className="mx-auto h-full max-w-[1200px]">
             <Routes>
               <Route path="/" element={<Convert />} />
+              <Route path="/compress" element={<Compress />} />
               <Route path="/files" element={<MyFiles />} />
               <Route path="/settings" element={<Settings />} />
               <Route path="*" element={<Navigate to="/" replace />} />

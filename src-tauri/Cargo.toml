@@ -27,5 +27,6 @@ resvg = "0.45.1"
 tiff-core = "0.8.1"
 tiff-writer = { version = "0.8.1", default-features = false, features = ["jpeg"] }
 tiff-reader = { version = "0.8.1", default-features = false, features = ["jpeg"] }
-
-
+mozjpeg = "0.10"
+oxipng = { version = "10", default-features = false, features = ["parallel"] }
+quantette = "0.6"

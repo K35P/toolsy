@@ -4,7 +4,6 @@ import { getCurrentWindow } from '@tauri-apps/api/window'
 import { confirm, open } from '@tauri-apps/plugin-dialog'
 import { openUrl } from '@tauri-apps/plugin-opener'
 import type { AppSettings, ConversionResult, ConvertedFileInfo, FolderPickerResult } from '../types/desktop-api'
-import { IMAGE_EXTENSIONS } from '../utils/fileManager'
 
 const tauriRuntime = isTauri()
 
@@ -41,13 +40,13 @@ export const desktopApi = {
     return getCurrentWindow().close()
   },
 
-  async selectImages(): Promise<string[]> {
+  async selectFiles(name: string, extensions: string[]): Promise<string[]> {
     ensureDesktopRuntime()
     const selected = await open({
       multiple: true,
       filters: [{
-        name: 'Immagini',
-        extensions: IMAGE_EXTENSIONS,
+        name,
+        extensions,
       }],
     })
     return selected ?? []
@@ -86,6 +85,12 @@ export const desktopApi = {
   async convertImage(filePath: string, format: string, quality: number): Promise<ConversionResult> {
     ensureDesktopRuntime()
     return invoke('convert_image', { inputPath: filePath, format, quality })
+  },
+
+  /** Without `maxBytes` the given quality is used, otherwise the best one that fits. */
+  async compressImage(filePath: string, quality: number, maxBytes: number | null): Promise<ConversionResult> {
+    ensureDesktopRuntime()
+    return invoke('compress_image', { inputPath: filePath, quality, maxBytes })
   },
 
   /** PNG bytes of a small preview. */

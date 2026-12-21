@@ -3,12 +3,10 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { desktopApi } from '@/api/desktop'
 import Thumbnail from '@/components/Thumbnail'
-import { useQueue } from '@/context/QueueContext'
 import type { ConvertedFileInfo } from '@/types/desktop-api'
 import { errorMessage, formatRelativeTime, isSupportedImage } from '@/utils/fileManager'
 
-export default function RecentStrip() {
-  const { setNotice } = useQueue()
+export default function RecentStrip({ onError }: { onError: (message: string) => void }) {
   const [files, setFiles] = useState<ConvertedFileInfo[]>([])
 
   useEffect(() => {
@@ -37,7 +35,7 @@ export default function RecentStrip() {
           <li key={file.path} className="min-w-0">
             <button
               onClick={() =>
-                desktopApi.openConvertedFile(file.path).catch((error) => setNotice(errorMessage(error, 'Impossibile aprire il file.')))
+                desktopApi.openConvertedFile(file.path).catch((error) => onError(errorMessage(error, 'Impossibile aprire il file.')))
               }
               title={`Apri ${file.name}`}
               className="card flex w-full items-center gap-2.5 rounded-2xl p-2 text-left transition-colors hover:bg-white"

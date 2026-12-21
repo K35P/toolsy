@@ -1,17 +1,21 @@
 import { ArrowDownTrayIcon } from '@heroicons/react/24/outline'
 import { useEffect, useRef, useState } from 'react'
-import { useNavigate } from 'react-router'
+import { useLocation, useNavigate } from 'react-router'
 import { desktopApi } from '@/api/desktop'
-import { useQueue } from '@/context/QueueContext'
+import { useCompressQueue } from '@/tools/compress'
+import { useConvertQueue } from '@/tools/convert'
 
-/** Accepts files dropped anywhere in the window and opens the converter. */
+/** Accepts files dropped anywhere in the window. Pages that are not tools hand them to the converter. */
 export default function DropOverlay() {
-  const { addFiles } = useQueue()
+  const convert = useConvertQueue()
+  const compress = useCompressQueue()
+  const { pathname } = useLocation()
   const navigate = useNavigate()
   const [isDragging, setIsDragging] = useState(false)
 
   const handleDrop = (paths: string[]) => {
-    addFiles(paths)
+    if (pathname === '/compress') return compress.addFiles(paths)
+    convert.addFiles(paths)
     void navigate('/')
   }
 

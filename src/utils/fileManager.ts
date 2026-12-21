@@ -1,6 +1,7 @@
 import type { ConvertedFileInfo } from '@/types/desktop-api'
 
-export const IMAGE_EXTENSIONS = ['jpg', 'jpeg', 'png', 'webp', 'avif', 'tiff', 'tif', 'svg']
+export const RASTER_EXTENSIONS = ['jpg', 'jpeg', 'png', 'webp', 'avif', 'tiff', 'tif']
+export const IMAGE_EXTENSIONS = [...RASTER_EXTENSIONS, 'svg']
 
 export const fileName = (path: string) => path.split(/[\\/]/).pop() ?? path
 
