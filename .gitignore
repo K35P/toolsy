@@ -28,3 +28,4 @@ release
 *.njsproj
 *.sln
 *.sw?
+src-tauri/release.conf.json

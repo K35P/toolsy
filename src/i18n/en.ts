@@ -222,6 +222,20 @@ const en = {
     change: 'Change…',
     about: 'Free, open source and without ads.',
   },
+  updates: {
+    title: 'Updates',
+    hint: 'Only GitHub is contacted. Your files never leave your computer.',
+    automatic: 'Look for updates automatically',
+    check: 'Check now',
+    checking: 'Checking…',
+    current: 'Toolsy is up to date.',
+    available: (version: string) => `Version ${version} is available`,
+    update: 'Update',
+    downloading: 'Download',
+    restart: 'Restart now',
+    installing: 'Installing…',
+    readyHint: 'Ready to install. Restarting clears the lists of files.',
+  },
   /** What the app was doing when an unexpected error happened. No colon: the details follow it. */
   failures: {
     generic: 'Something went wrong',
@@ -268,6 +282,9 @@ const en = {
     svgInvalid: 'Invalid or unsupported SVG file',
     textUnusable: 'This text cannot be used',
     tooLarge: 'The image is over the safety limit of 100 megapixels',
+    updateCheckFailed: 'Could not check for updates',
+    updateDownloadFailed: 'Could not download the update',
+    updateInstallFailed: 'Could not install the update',
     watermarkFailed: 'Could not draw the watermark',
   },
 }

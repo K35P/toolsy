@@ -8,6 +8,8 @@ export interface AppSettings {
   /** "system", "light" or "dark". */
   theme: string
   sidePanelCollapsed: boolean
+  /** Look for new versions automatically. */
+  checkUpdates: boolean
 }
 
 export interface ConvertedFileInfo {

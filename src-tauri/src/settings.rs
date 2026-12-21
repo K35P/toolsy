@@ -11,6 +11,8 @@ pub struct AppSettings {
     /// "system", "light" or "dark".
     pub theme: String,
     pub side_panel_collapsed: bool,
+    /// Look for a new version when the app starts, and once a day.
+    pub check_updates: bool,
 }
 
 impl Default for AppSettings {
@@ -20,6 +22,7 @@ impl Default for AppSettings {
             output_path: String::new(),
             theme: "system".into(),
             side_panel_collapsed: false,
+            check_updates: true,
         }
     }
 }
@@ -114,5 +117,6 @@ mod tests {
         assert_eq!(settings.language, "en");
         assert_eq!(settings.output_path, "/tmp/out");
         assert_eq!(settings.theme, "system");
+        assert!(settings.check_updates);
     }
 }

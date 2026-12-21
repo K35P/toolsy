@@ -39,6 +39,13 @@
         "windowSize": { "width": 660, "height": 400 }
       }
     }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDQ5NzAzQjFCRkNBNkZDRTUKUldUbC9LYjhHenR3U1dLVVZ3eDVac2VhVUFnVDExak92ZHZXYWc4Y1RvTHFwaDNmeXJZZVowcWcK",
+      "endpoints": ["https://github.com/K35P/toolsy/releases/download/continuous/latest.json"],
+      "requireSignedVersion": true
+    }
   }
 }
 

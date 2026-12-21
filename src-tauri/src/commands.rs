@@ -621,6 +621,7 @@ pub struct SettingsPatch {
     output_path: Option<String>,
     theme: Option<String>,
     side_panel_collapsed: Option<bool>,
+    check_updates: Option<bool>,
 }
 
 #[tauri::command]
@@ -643,6 +644,9 @@ pub fn update_settings(
     }
     if let Some(collapsed) = new_settings.side_panel_collapsed {
         store.0.side_panel_collapsed = collapsed;
+    }
+    if let Some(check_updates) = new_settings.check_updates {
+        store.0.check_updates = check_updates;
     }
     store.save(&app)?;
     Ok(true)

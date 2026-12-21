@@ -167,12 +167,21 @@ Label suggestions (maintainers may adjust): `bug`, `enhancement`, `docs`, `qa`, 
 
 ---
 
+## Releases and updates
+
+Every push to `main` becomes an update for everybody who has the app installed:
+
+- The version is `major.minor` from `src-tauri/tauri.conf.json`, followed by the number of the workflow run. Change `major.minor` there when needed; never set the last number by hand.
+- CI signs the packages with the `TAURI_SIGNING_PRIVATE_KEY` secret. Its public key is in `src-tauri/tauri.conf.json`. Installed apps only trust that key: if the private one is lost, they cannot be updated anymore.
+- Builds of pull requests use a throwaway key and are never published.
+
+---
+
 ## What we are not looking for (right now)
 
 To keep the project focused:
 
 - Reintroducing **Electron** or a second desktop shell without maintainer agreement  
-- A full **auto-updater** without a real update endpoint and signing plan  
 - Cloud sync, accounts, or remote conversion backends that break the local-first model  
 - Drive-by dependency upgrades with no clear benefit  
 

@@ -11,6 +11,8 @@ interface GlobalContextValue {
   /** Shows the change at once. Rejects when it cannot be saved. */
   saveLanguage: (language: string) => Promise<void>
   saveTheme: (theme: string) => Promise<void>
+  checksUpdates: boolean
+  saveChecksUpdates: (checksUpdates: boolean) => Promise<void>
   outputPath: string
   isSidebarCollapsed: boolean
   toggleSidebar: () => void
@@ -24,6 +26,7 @@ export function GlobalProvider({ children }: { children: ReactNode }) {
   const [isReady, setIsReady] = useState(false)
   const [language, setLanguage] = useState('system')
   const [theme, setTheme] = useState('system')
+  const [checksUpdates, setChecksUpdates] = useState(false)
   const [outputPath, setOutputPath] = useState('')
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false)
 
@@ -33,6 +36,7 @@ export function GlobalProvider({ children }: { children: ReactNode }) {
       .then((settings) => {
         setLanguage(settings.language)
         setTheme(settings.theme)
+        setChecksUpdates(settings.checkUpdates)
         setOutputPath(settings.outputPath)
         setIsSidebarCollapsed(settings.sidePanelCollapsed)
       })
@@ -56,6 +60,11 @@ export function GlobalProvider({ children }: { children: ReactNode }) {
     await desktopApi.updateSettings({ theme: value })
   }
 
+  const saveChecksUpdates = async (value: boolean) => {
+    setChecksUpdates(value)
+    await desktopApi.updateSettings({ checkUpdates: value })
+  }
+
   const toggleSidebar = () => {
     const collapsed = !isSidebarCollapsed
     setIsSidebarCollapsed(collapsed)
@@ -74,7 +83,18 @@ export function GlobalProvider({ children }: { children: ReactNode }) {
 
   return (
     <GlobalContext.Provider
-      value={{ language, theme, saveLanguage, saveTheme, outputPath, isSidebarCollapsed, toggleSidebar, saveOutputPath }}
+      value={{
+        language,
+        theme,
+        saveLanguage,
+        saveTheme,
+        checksUpdates,
+        saveChecksUpdates,
+        outputPath,
+        isSidebarCollapsed,
+        toggleSidebar,
+        saveOutputPath,
+      }}
     >
       {children}
     </GlobalContext.Provider>
