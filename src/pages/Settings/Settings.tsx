@@ -1,16 +1,29 @@
 import { ArrowTopRightOnSquareIcon, FolderIcon } from '@heroicons/react/24/outline'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { desktopApi } from '@/api/desktop'
 import ChoiceGroup from '@/components/ChoiceGroup'
 import Logo from '@/components/Logo'
+import UpdateButton from '@/components/UpdateButton'
 import { useGlobalContext } from '@/context/GlobalContext'
+import { useUpdate } from '@/context/UpdateContext'
 import { LANGUAGES, useMessages } from '@/i18n'
 import { THEMES } from '@/theme'
 import { errorMessage } from '@/utils/fileManager'
 
 export default function Settings() {
   const t = useMessages()
-  const { language, theme, saveLanguage, saveTheme, outputPath, saveOutputPath } = useGlobalContext()
+  const {
+    language,
+    theme,
+    saveLanguage,
+    saveTheme,
+    checksUpdates,
+    saveChecksUpdates,
+    outputPath,
+    saveOutputPath,
+  } = useGlobalContext()
+  const update = useUpdate()
+  const [version, setVersion] = useState('')
   const [error, setError] = useState('')
 
   const run = async (action: () => Promise<unknown>) => {
@@ -21,6 +34,10 @@ export default function Settings() {
       setError(errorMessage(actionError, t.failures.generic))
     }
   }
+
+  useEffect(() => {
+    desktopApi.getVersion().then(setVersion, () => undefined)
+  }, [])
 
   const changeFolder = () =>
     run(async () => {
@@ -75,10 +92,38 @@ export default function Settings() {
         </div>
       </section>
 
+      <section className="card mt-5 p-5">
+        <div className="flex items-center gap-4">
+          <div className="min-w-0 flex-1">
+            <h2 className="font-semibold">{t.updates.title}</h2>
+            <p role="status" className="mt-0.5 text-muted">
+              {update.status === 'ready'
+                ? t.updates.readyHint
+                : update.version
+                  ? t.updates.available(update.version)
+                  : update.status === 'current'
+                    ? t.updates.current
+                    : t.updates.hint}
+            </p>
+            {update.error && <p role="alert" className="mt-1 break-words text-xs text-danger">{update.error}</p>}
+          </div>
+          <UpdateButton />
+        </div>
+        <label className="mt-4 flex items-center gap-2">
+          <input
+            type="checkbox"
+            checked={checksUpdates}
+            onChange={(event) => run(() => saveChecksUpdates(event.target.checked))}
+            className="size-4 accent-mint-600"
+          />
+          {t.updates.automatic}
+        </label>
+      </section>
+
       <section className="card mt-5 flex items-center gap-4 p-5">
         <Logo />
         <div className="flex-1">
-          <h2 className="font-semibold">Toolsy {__APP_VERSION__}</h2>
+          <h2 className="font-semibold">Toolsy {version}</h2>
           <p className="text-muted">{t.settings.about}</p>
         </div>
         <button onClick={() => run(() => desktopApi.openExternal('https://github.com/K35P/toolsy'))} className="btn-soft">

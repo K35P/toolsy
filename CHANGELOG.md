@@ -20,6 +20,11 @@ The format is inspired by [Keep a Changelog](https://keepachangelog.com/), and t
 
 - Desktop API adapter is Tauri-only (`src/api/desktop.ts`).
 
+### Added (updates)
+
+- **Automatic updates**: Toolsy looks for a new version when it starts and once a day, and installs it only after asking. The check can be turned off in Settings.
+- Every build published from `main` has its own version number, and download links no longer change.
+
 ### Added (tools)
 
 - **PDF passwords**: PDF files protected by a password can be opened by typing it, and saved without it. New PDF files can get a password, with AES-256 encryption.

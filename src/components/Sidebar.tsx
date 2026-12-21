@@ -1,13 +1,16 @@
-import { ChevronDoubleLeftIcon, ChevronDoubleRightIcon, Cog6ToothIcon, PhotoIcon, ShieldCheckIcon } from '@heroicons/react/24/outline'
+import { ArrowDownCircleIcon, ChevronDoubleLeftIcon, ChevronDoubleRightIcon, Cog6ToothIcon, PhotoIcon, ShieldCheckIcon } from '@heroicons/react/24/outline'
 import { NavLink } from 'react-router'
 import { useGlobalContext } from '@/context/GlobalContext'
+import { useUpdate } from '@/context/UpdateContext'
 import { useMessages } from '@/i18n'
 import { availableTools, type Icon } from '@/tools'
 import Logo from './Logo'
+import UpdateButton from './UpdateButton'
 
 export default function Sidebar() {
   const t = useMessages()
   const { isSidebarCollapsed: collapsed, toggleSidebar } = useGlobalContext()
+  const update = useUpdate()
   const ToggleIcon = collapsed ? ChevronDoubleRightIcon : ChevronDoubleLeftIcon
   const row = `flex h-10 w-full items-center gap-3 rounded-xl px-3 ${collapsed ? 'justify-center' : ''}`
 
@@ -46,7 +49,28 @@ export default function Sidebar() {
         {availableTools.map((tool) => link(tool.id === 'pdf' ? 'PDF' : t.nav[tool.id], tool.icon, tool.path))}
         {link(t.nav.files, PhotoIcon, '/files')}
 
-        <div className="mt-auto pt-4">{link(t.nav.settings, Cog6ToothIcon, '/settings')}</div>
+        <div className="mt-auto pt-4">
+          {update.version &&
+            (collapsed ? (
+              // The rest of the update goes on in the settings.
+              <NavLink
+                to="/settings"
+                title={t.updates.available(update.version)}
+                aria-label={t.updates.available(update.version)}
+                draggable={false}
+                className={`${row} mb-1 text-mint-600 hover:bg-surface/60`}
+              >
+                <ArrowDownCircleIcon className="size-5 shrink-0" />
+              </NavLink>
+            ) : (
+              <section aria-label={t.updates.title} className="card mb-3 p-3">
+                <p role="status" className="text-xs font-medium">{t.updates.available(update.version)}</p>
+                {update.error && <p role="alert" title={update.error} className="mt-1 text-xs text-danger">{update.error.split(':')[0]}</p>}
+                <UpdateButton className="mt-2 w-full px-3 py-1.5" />
+              </section>
+            ))}
+          {link(t.nav.settings, Cog6ToothIcon, '/settings')}
+        </div>
       </nav>
 
       {!collapsed && (

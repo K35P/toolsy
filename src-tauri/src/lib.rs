@@ -6,6 +6,7 @@ mod metadata;
 mod pdf;
 mod resize;
 mod settings;
+mod update;
 
 use settings::SettingsStore;
 use std::sync::{Arc, Mutex};
@@ -24,8 +25,10 @@ pub fn run() {
         }))
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(Mutex::new(SettingsStore::default()))
         .manage(Arc::new(pdf::PdfCache::default()))
+        .manage(update::ReadyUpdate::default())
         .setup(|app| {
             // Before the page is drawn, or it would flash with the wrong colors.
             let state = app.state::<Mutex<SettingsStore>>();
@@ -72,6 +75,9 @@ pub fn run() {
             commands::set_custom_output_path,
             commands::get_side_panel_state,
             commands::set_side_panel_state,
+            update::check_update,
+            update::download_update,
+            update::install_update,
         ])
         .build(tauri::generate_context!())
         .expect("could not start Toolsy")

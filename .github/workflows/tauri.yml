@@ -100,21 +100,41 @@ jobs:
       - name: Build Tauri frontend
         run: pnpm build:web
 
+      # The real key is only given to builds of the main branch. The others are signed with a
+      # throwaway key, so that every step up to the publication is tried on pull requests too.
+      - name: Choose version and signing key
+        shell: bash
+        env:
+          RELEASE_KEY: ${{ github.event_name == 'push' && secrets.TAURI_SIGNING_PRIVATE_KEY || '' }}
+        run: |
+          node .github/scripts/release-config.mjs
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            [[ -n "$RELEASE_KEY" ]] || { echo "The TAURI_SIGNING_PRIVATE_KEY secret is missing"; exit 1; }
+            printf '%s' "$RELEASE_KEY" > "$RUNNER_TEMP/updater.key"
+          else
+            pnpm tauri signer generate --ci -w "$RUNNER_TEMP/updater.key" > /dev/null
+          fi
+
       # Without this, CI skips AppleScript DMG styling (icon positions + Applications drop target).
       # See https://v2.tauri.app/distribute/dmg/ and tauri-apps/tauri#1731
       - name: Build desktop bundles
         env:
           TAURI_BUNDLER_DMG_IGNORE_CI: "true"
+          TAURI_SIGNING_PRIVATE_KEY: ${{ runner.temp }}/updater.key
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
         if: runner.os != 'Windows'
-        run: pnpm tauri:build
+        run: pnpm tauri:build --config src-tauri/release.conf.json
 
       - name: Build Windows bundles with dav1d.dll
         if: runner.os == 'Windows'
         shell: pwsh
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ runner.temp }}\updater.key
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
         run: |
           New-Item -ItemType Directory -Force src-tauri\vendor | Out-Null
           Copy-Item -Force (Join-Path $env:VCPKG_INSTALLATION_ROOT "installed\x64-windows\bin\dav1d.dll") src-tauri\vendor\dav1d.dll
-          pnpm tauri build --config src-tauri/tauri.windows-bundle.conf.json
+          pnpm tauri build --config src-tauri/tauri.windows-bundle.conf.json --config src-tauri/release.conf.json
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Verify macOS ad-hoc signature
@@ -150,64 +170,47 @@ jobs:
           path: src-tauri/target/release/bundle/**
           if-no-files-found: error
 
-  # On every push to main, refresh a single public pre-release so users can
-  # download installers from https://github.com/K35P/toolsy/releases
-  publish-continuous-release:
-    name: Publish continuous release
+  release-files:
+    name: Prepare release files
     needs: desktop
-    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
     steps:
+      - uses: actions/checkout@v4
+
       - name: Download build artifacts
         uses: actions/download-artifact@v4
         with:
           pattern: toolsy-*
           path: artifacts
 
-      - name: Collect release assets
-        run: |
-          set -euo pipefail
-          mkdir -p release-assets
-          while IFS= read -r -d '' file; do
-            case "$file" in
-              *.dmg|*.zip|*.msi|*.exe|*.deb|*.AppImage|*.rpm) ;;
-              *) continue ;;
-            esac
-            relative="${file#artifacts/}"
-            platform="${relative%%/*}"
-            base="$(basename "$file")"
-            dest="release-assets/${platform}-${base}"
-            cp "$file" "$dest"
-            echo "Prepared $dest"
-          done < <(find artifacts -type f -print0)
-          echo "---- release-assets ----"
-          ls -lah release-assets
-          test "$(find release-assets -type f | wc -l)" -gt 0
+      - name: Collect installers and describe the update
+        run: node .github/scripts/release-files.mjs artifacts release-files
 
-      - name: Publish / update continuous pre-release
-        uses: ncipollo/release-action@v1
+      - uses: actions/upload-artifact@v4
         with:
-          tag: continuous
-          commit: ${{ github.sha }}
-          name: Continuous build
-          prerelease: true
-          allowUpdates: true
-          replacesArtifacts: true
-          omitBodyDuringUpdate: false
-          omitNameDuringUpdate: false
-          artifactErrorsFailBuild: true
-          artifacts: release-assets/*
-          body: |
-            Automatic build from `main`.
+          name: release-files
+          path: release-files
+          if-no-files-found: error
 
-            | | |
-            |---|---|
-            | Commit | `${{ github.sha }}` |
-            | Workflow | [${{ github.run_id }}](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}) |
+  # On every push to main, refresh a single public pre-release: it is where users download
+  # Toolsy (https://github.com/K35P/toolsy/releases) and where installed apps look for updates.
+  publish-continuous-release:
+    name: Publish continuous release
+    needs: release-files
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
+    runs-on: ubuntu-latest
+    concurrency: publish-continuous-release
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
 
-            This pre-release is **replaced on every push to `main`**. Prefer versioned tags (e.g. `v1.0.0`) for stable downloads once you start cutting formal releases.
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-files
+          path: release-files
 
-            Builds are not code-signed yet; macOS Gatekeeper / Windows SmartScreen may warn on first open.
-          token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/publish.sh release-files

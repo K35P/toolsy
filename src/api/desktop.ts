@@ -1,3 +1,4 @@
+import { getVersion } from '@tauri-apps/api/app'
 import { Channel, invoke, isTauri } from '@tauri-apps/api/core'
 import { getCurrentWebview } from '@tauri-apps/api/webview'
 import { getCurrentWindow } from '@tauri-apps/api/window'
@@ -221,6 +222,29 @@ export const desktopApi = {
   async openConversionsFolder() {
     ensureDesktopRuntime()
     return invoke<void>('open_conversions_folder')
+  },
+
+  async getVersion(): Promise<string> {
+    ensureDesktopRuntime()
+    return getVersion()
+  },
+
+  /** New version, or null when the app is up to date. */
+  async checkUpdate(): Promise<string | null> {
+    ensureDesktopRuntime()
+    return invoke('check_update')
+  },
+
+  /** `onProgress` receives numbers from 0 to 1. Returns the version that is ready to install. */
+  async downloadUpdate(onProgress: (done: number) => void): Promise<string | null> {
+    ensureDesktopRuntime()
+    return invoke('download_update', { onProgress: new Channel<number>(onProgress) })
+  },
+
+  /** Closes the app and opens the new version. */
+  async installUpdate(): Promise<void> {
+    ensureDesktopRuntime()
+    return invoke('install_update')
   },
 
   async getSettings(): Promise<AppSettings> {

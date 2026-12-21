@@ -32,9 +32,11 @@ Convert, compress, resize and edit images, clean their metadata, and put PDF pag
 
 | | Installer |
 |---|-----------|
-| **macOS** (Apple Silicon) | [`.dmg`](https://github.com/K35P/toolsy/releases/download/continuous/toolsy-macos-latest-Toolsy_1.0.0_aarch64.dmg) |
-| **Windows** | [Setup `.exe`](https://github.com/K35P/toolsy/releases/download/continuous/toolsy-windows-latest-Toolsy_1.0.0_x64-setup.exe) · [`.msi`](https://github.com/K35P/toolsy/releases/download/continuous/toolsy-windows-latest-Toolsy_1.0.0_x64_en-US.msi) |
-| **Linux** | [`.AppImage`](https://github.com/K35P/toolsy/releases/download/continuous/toolsy-ubuntu-24.04-Toolsy_1.0.0_amd64.AppImage) · [`.deb`](https://github.com/K35P/toolsy/releases/download/continuous/toolsy-ubuntu-24.04-Toolsy_1.0.0_amd64.deb) · [`.rpm`](https://github.com/K35P/toolsy/releases/download/continuous/toolsy-ubuntu-24.04-Toolsy-1.0.0-1.x86_64.rpm) |
+| **macOS** (Apple Silicon) | [`.dmg`](https://github.com/K35P/toolsy/releases/download/continuous/Toolsy-macOS-arm64.dmg) |
+| **Windows** | [Setup `.exe`](https://github.com/K35P/toolsy/releases/download/continuous/Toolsy-Windows-x64-setup.exe) · [`.msi`](https://github.com/K35P/toolsy/releases/download/continuous/Toolsy-Windows-x64.msi) |
+| **Linux** | [`.AppImage`](https://github.com/K35P/toolsy/releases/download/continuous/Toolsy-Linux-x64.AppImage) · [`.deb`](https://github.com/K35P/toolsy/releases/download/continuous/Toolsy-Linux-x64.deb) · [`.rpm`](https://github.com/K35P/toolsy/releases/download/continuous/Toolsy-Linux-x64.rpm) |
+
+Toolsy tells you when a new version is out, and installs it only if you agree. Version 1.0.0 cannot do it yet: download the new one by hand once.
 
 More assets: **[continuous release](https://github.com/K35P/toolsy/releases/tag/continuous)**
 
@@ -103,7 +105,7 @@ Toolsy is **evolving**. Core product flows (convert, files, settings, window con
 - Distributable installers, code signing, and notarization
 - More file tools
 
-See [CHANGELOG.md](CHANGELOG.md) for recent changes. Auto-update is **not** included in the current roadmap.
+See [CHANGELOG.md](CHANGELOG.md) for recent changes.
 
 ---
 
@@ -172,6 +174,8 @@ Contributions are welcome. Please read **[CONTRIBUTING.md](CONTRIBUTING.md)** fo
 ## Security & privacy
 
 - Conversions and file listing run **locally** through Tauri commands with path checks scoped to the conversions folder.  
+- The only connection is to **GitHub**, to look for a new version when the app starts and once a day. No files or personal data are sent, and the check can be turned off in Settings.  
+- Updates are installed only if they are signed with the key of the project.  
 - External links from the UI are restricted (e.g. project GitHub URL only).  
 - Please report security-sensitive issues privately to the maintainer when possible, instead of opening a public issue with exploit details.
 

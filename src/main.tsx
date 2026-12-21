@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom/client'
 import { BrowserRouter } from 'react-router'
 import App from './App'
 import { GlobalProvider } from './context/GlobalContext'
+import { UpdateProvider } from './context/UpdateContext'
 import { CompressProvider } from './tools/compress'
 import { ConvertProvider } from './tools/convert'
 import { EditProvider } from './tools/edit'
@@ -13,6 +14,7 @@ import './index.css'
 
 const providers = [
   GlobalProvider,
+  UpdateProvider,
   ConvertProvider,
   CompressProvider,
   ResizeProvider,
