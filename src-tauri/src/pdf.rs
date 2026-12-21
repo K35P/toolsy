@@ -9,10 +9,18 @@ use hayro::{
     PixmapSettings, RenderCache, RenderSettings,
 };
 use image::{DynamicImage, GenericImageView};
-use lopdf::{dictionary, Dictionary, Document, Object, ObjectId, Stream};
+use lopdf::{
+    dictionary,
+    encryption::{
+        crypt_filters::{Aes256CryptFilter, CryptFilter},
+        DecryptionError,
+    },
+    Dictionary, Document, EncryptionState, EncryptionVersion, LoadOptions, Object, ObjectId,
+    Permissions, Stream,
+};
 use serde::{Deserialize, Serialize};
 use std::{
-    collections::{HashMap, HashSet},
+    collections::{BTreeMap, HashMap, HashSet},
     fs,
     io::ErrorKind,
     path::{Path, PathBuf},
@@ -49,6 +57,15 @@ pub enum Output {
     Images { format: String, dpi: u32 },
 }
 
+#[derive(Deserialize)]
+pub struct SaveRequest {
+    pages: Vec<PageSource>,
+    name: String,
+    output: Output,
+    /// Needed to open the new PDF files. Pictures cannot be protected.
+    password: Option<String>,
+}
+
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PdfOutput {
@@ -62,20 +79,29 @@ struct OpenPdf {
     pdf: Arc<Pdf>,
 }
 
-/// Previews are requested page by page: keep the last document open between them.
 #[derive(Default)]
-pub struct PdfCache(Mutex<Option<OpenPdf>>);
+pub struct PdfCache {
+    /// Previews are requested page by page: keep the last document open between them.
+    last: Mutex<Option<OpenPdf>>,
+    /// Passwords of the protected files opened so far. Only in memory, until the app is closed.
+    passwords: Mutex<HashMap<PathBuf, String>>,
+}
 
 impl PdfCache {
+    fn password(&self, path: &Path) -> Result<Option<String>, String> {
+        let passwords = self.passwords.lock().map_err(|_| "interrupted")?;
+        Ok(passwords.get(path).cloned())
+    }
+
     fn open(&self, path: &Path) -> Result<Arc<Pdf>, String> {
         let modified = fs::metadata(path).and_then(|meta| meta.modified()).ok();
-        let mut last = self.0.lock().map_err(|_| "interrupted")?;
+        let mut last = self.last.lock().map_err(|_| "interrupted")?;
         if let Some(open) = &*last {
             if open.path == path && open.modified == modified {
                 return Ok(open.pdf.clone());
             }
         }
-        let pdf = Arc::new(open_for_rendering(path)?);
+        let pdf = Arc::new(open_for_rendering(path, self.password(path)?.as_deref())?);
         *last = Some(OpenPdf {
             path: path.into(),
             modified,
@@ -89,37 +115,108 @@ fn read_file(path: &Path) -> Result<Vec<u8>, String> {
     fs::read(path).map_err(|e| format!("fileUnreadable: {e}"))
 }
 
-fn open_for_rendering(path: &Path) -> Result<Pdf, String> {
+fn open_for_rendering(path: &Path, password: Option<&str>) -> Result<Pdf, String> {
     use hayro::hayro_syntax::LoadPdfError;
 
-    Pdf::new(read_file(path)?).map_err(|error| match error {
+    let bytes = match password {
+        None => read_file(path)?,
+        // Decrypted by the other library, so that both accept the same passwords.
+        Some(_) => {
+            let mut bytes = Vec::new();
+            open_for_editing(path, password)?
+                .save_to(&mut bytes)
+                .map_err(|e| format!("pdfUnreadable: {e}"))?;
+            bytes
+        }
+    };
+    Pdf::new(bytes).map_err(|error| match error {
         LoadPdfError::Decryption(_) => PROTECTED.into(),
         LoadPdfError::Invalid => "pdfUnreadable".into(),
     })
 }
 
-fn open_for_editing(path: &Path) -> Result<Document, String> {
-    let document =
-        Document::load_mem(&read_file(path)?).map_err(|e| format!("pdfUnreadable: {e}"))?;
-    // Also when it opens without a password: the author restricted what can be done with it.
-    if document.is_encrypted() || document.was_encrypted() {
-        return Err(PROTECTED.into());
+/// Files that need a password are decrypted with the given one.
+fn open_for_editing(path: &Path, password: Option<&str>) -> Result<Document, String> {
+    let bytes = read_file(path)?;
+    let unreadable = |error| format!("pdfUnreadable: {error}");
+    let document = Document::load_mem(&bytes).map_err(unreadable)?;
+    if document.is_encrypted() {
+        let password = password.ok_or(PROTECTED)?;
+        return match Document::load_mem_with_options(&bytes, LoadOptions::with_password(password)) {
+            Ok(document) if !document.is_encrypted() => Ok(document),
+            Ok(_) | Err(lopdf::Error::InvalidPassword) => Err("pdfPasswordWrong".into()),
+            Err(error) => Err(unreadable(error)),
+        };
+    }
+    // It opens without a password, but its author restricted what can be done with it.
+    if document.was_encrypted() {
+        return Err("pdfRestricted".into());
     }
     Ok(document)
 }
 
+/// With AES-256. The same password opens the document and gives full control over it.
+fn protect(document: &mut Document, password: &str) -> Result<(), String> {
+    let mut random = [0; 48];
+    getrandom::fill(&mut random).map_err(|e| format!("pdfNotCreated: {e}"))?;
+    let (key, id) = random.split_at(32);
+    let id = Object::string_literal(id);
+    document.trailer.set("ID", vec![id.clone(), id]);
+    // The first version that includes this kind of protection.
+    document.version = "2.0".into();
+
+    let filter: Arc<dyn CryptFilter> = Arc::new(Aes256CryptFilter);
+    let state = EncryptionState::try_from(EncryptionVersion::V5 {
+        encrypt_metadata: true,
+        crypt_filters: BTreeMap::from([(b"StdCF".to_vec(), filter)]),
+        file_encryption_key: key,
+        stream_filter: b"StdCF".to_vec(),
+        string_filter: b"StdCF".to_vec(),
+        owner_password: password,
+        user_password: password,
+        permissions: Permissions::all(),
+    });
+    state
+        .and_then(|state| document.encrypt(&state))
+        .map_err(|error| match error {
+            // The standard leaves out emoji and invisible characters.
+            lopdf::Error::Decryption(DecryptionError::StringPrep(_)) => {
+                "passwordUnsupported".into()
+            }
+            error => format!("pdfNotCreated: {error}"),
+        })
+}
+
+/// A correct password is remembered for the previews and for saving.
 #[tauri::command]
-pub async fn pdf_page_count(file_path: PathBuf) -> Result<usize, String> {
-    tauri::async_runtime::spawn_blocking(move || {
-        let count = open_for_editing(&file_path)?.get_pages().len();
-        // Both libraries must agree, or previews would not match the saved pages.
-        if count == 0 || count != open_for_rendering(&file_path)?.pages().len() {
-            return Err("pdfEmpty".into());
-        }
-        Ok(count)
-    })
-    .await
-    .map_err(|e| format!("interrupted: {e}"))?
+pub async fn pdf_page_count(
+    cache: State<'_, Arc<PdfCache>>,
+    file_path: PathBuf,
+    password: Option<String>,
+) -> Result<usize, String> {
+    let cache = Arc::clone(&cache);
+    tauri::async_runtime::spawn_blocking(move || count_pages(&cache, &file_path, password))
+        .await
+        .map_err(|e| format!("interrupted: {e}"))?
+}
+
+fn count_pages(cache: &PdfCache, path: &Path, password: Option<String>) -> Result<usize, String> {
+    let password = match password {
+        Some(password) => Some(password),
+        None => cache.password(path)?,
+    };
+    let count = open_for_editing(path, password.as_deref())?
+        .get_pages()
+        .len();
+    // Both libraries must agree, or previews would not match the saved pages.
+    if count == 0 || count != open_for_rendering(path, password.as_deref())?.pages().len() {
+        return Err("pdfEmpty".into());
+    }
+    if let Some(password) = password {
+        let mut passwords = cache.passwords.lock().map_err(|_| "interrupted")?;
+        passwords.insert(path.into(), password);
+    }
+    Ok(count)
 }
 
 #[tauri::command]
@@ -179,15 +276,15 @@ fn render_page(
 pub async fn save_pdf(
     app: AppHandle,
     settings: State<'_, Mutex<SettingsStore>>,
-    pages: Vec<PageSource>,
-    name: String,
-    output: Output,
+    cache: State<'_, Arc<PdfCache>>,
+    request: SaveRequest,
     on_progress: Channel<usize>,
 ) -> Result<PdfOutput, String> {
     let output_dir = effective_output_dir(&app, &settings)?;
     fs::create_dir_all(&output_dir).map_err(|e| e.to_string())?;
+    let cache = Arc::clone(&cache);
     tauri::async_runtime::spawn_blocking(move || {
-        save(&pages, &clean_name(&name), &output, &output_dir, |done| {
+        save(&cache, &request, &output_dir, |done| {
             // The window may have been reloaded meanwhile.
             let _ = on_progress.send(done);
         })
@@ -216,12 +313,24 @@ fn clean_name(name: &str) -> String {
 }
 
 fn save(
-    pages: &[PageSource],
-    name: &str,
-    output: &Output,
+    cache: &PdfCache,
+    request: &SaveRequest,
     output_dir: &Path,
     on_progress: impl Fn(usize),
 ) -> Result<PdfOutput, String> {
+    let SaveRequest {
+        pages,
+        name,
+        output,
+        password,
+    } = request;
+    let name = clean_name(name);
+    let name = name.as_str();
+    let new_assembler = || Assembler {
+        cache,
+        password: password.as_deref(),
+        files: HashMap::new(),
+    };
     if pages.is_empty() {
         return Err("nothingToSave".into());
     }
@@ -230,13 +339,13 @@ fn save(
         count: pages.len(),
     };
     if let Output::Single = output {
-        let bytes = Assembler::default().build(pages, &on_progress)?;
+        let bytes = new_assembler().build(pages, &on_progress)?;
         return write_new_file(output_dir, name, "pdf", &bytes).map(saved);
     }
 
     let dir = create_new_dir(output_dir, name)?;
     let result = (|| {
-        let mut assembler = Assembler::default();
+        let mut assembler = new_assembler();
         let mut opened: Option<(&Path, Pdf)> = None;
         let digits = pages.len().to_string().len();
         for (index, source) in pages.iter().enumerate() {
@@ -246,7 +355,9 @@ fn save(
                         None => decode_input(&source.path)?,
                         Some(page) => {
                             if opened.as_ref().is_none_or(|(path, _)| *path != source.path) {
-                                opened = Some((&source.path, open_for_rendering(&source.path)?));
+                                let password = cache.password(&source.path)?;
+                                let pdf = open_for_rendering(&source.path, password.as_deref())?;
+                                opened = Some((&source.path, pdf));
                             }
                             let (_, pdf) = opened.as_ref().ok_or("pdfUnreadable")?;
                             render_page(pdf, page, |_, _| *dpi as f32 / 72.0)?
@@ -310,12 +421,14 @@ struct EditableFile {
 }
 
 /// Builds new documents out of pages taken from other files, which stay open between builds.
-#[derive(Default)]
-struct Assembler {
+struct Assembler<'a> {
+    cache: &'a PdfCache,
+    /// For the new documents.
+    password: Option<&'a str>,
     files: HashMap<PathBuf, EditableFile>,
 }
 
-impl Assembler {
+impl Assembler<'_> {
     fn build(
         &mut self,
         sources: &[PageSource],
@@ -323,7 +436,8 @@ impl Assembler {
     ) -> Result<Vec<u8>, String> {
         for source in sources.iter().filter(|source| source.page.is_some()) {
             if !self.files.contains_key(&source.path) {
-                let document = open_for_editing(&source.path)?;
+                let password = self.cache.password(&source.path)?;
+                let document = open_for_editing(&source.path, password.as_deref())?;
                 let pages = document.get_pages().into_values().collect();
                 self.files
                     .insert(source.path.clone(), EditableFile { document, pages });
@@ -385,6 +499,9 @@ impl Assembler {
         let catalog = target.add_object(dictionary! { "Type" => "Catalog", "Pages" => root });
         target.trailer.set("Root", catalog);
         target.compress();
+        if let Some(password) = self.password {
+            protect(&mut target, password)?;
+        }
         let mut bytes = Vec::new();
         target
             .save_to(&mut bytes)
@@ -625,9 +742,32 @@ mod tests {
         }
     }
 
+    fn save_to(
+        dir: &Path,
+        pages: &[PageSource],
+        name: &str,
+        output: &Output,
+    ) -> Result<PdfOutput, String> {
+        save(
+            &PdfCache::default(),
+            &request(pages, name, output),
+            dir,
+            |_| (),
+        )
+    }
+
+    fn request(pages: &[PageSource], name: &str, output: &Output) -> SaveRequest {
+        SaveRequest {
+            pages: pages.to_vec(),
+            name: name.into(),
+            output: output.clone(),
+            password: None,
+        }
+    }
+
     /// Size and central color of every page.
     fn describe(path: &Path) -> Vec<((u32, u32), [u8; 3])> {
-        let pdf = open_for_rendering(path).unwrap();
+        let pdf = open_for_rendering(path, None).unwrap();
         (0..pdf.pages().len())
             .map(|index| {
                 let image = render_page(&pdf, index, |_, _| 1.0).unwrap();
@@ -650,7 +790,7 @@ mod tests {
             page(&a, 0, 0),
             page(&b, 0, 270),
         ];
-        let saved = save(&pages, "merged", &Output::Single, &dir, |_| ()).unwrap();
+        let saved = save_to(&dir, &pages, "merged", &Output::Single).unwrap();
         assert_eq!(saved.count, 4);
         assert_eq!(
             describe(Path::new(&saved.path)),
@@ -662,7 +802,7 @@ mod tests {
             ]
         );
         assert_eq!(
-            open_for_editing(Path::new(&saved.path))
+            open_for_editing(Path::new(&saved.path), None)
                 .unwrap()
                 .get_pages()
                 .len(),
@@ -676,8 +816,8 @@ mod tests {
         let dir = test_dir("pdf-extract");
         let path = dir.join("a.pdf");
         write_pdf(&path, &[RED, GREEN, BLUE], 0);
-        let saved = save(&[page(&path, 0, 0)], "one", &Output::Single, &dir, |_| ()).unwrap();
-        let document = open_for_editing(Path::new(&saved.path)).unwrap();
+        let saved = save_to(&dir, &[page(&path, 0, 0)], "one", &Output::Single).unwrap();
+        let document = open_for_editing(Path::new(&saved.path), None).unwrap();
         // Catalog, page tree, page, content, link and cross-reference table.
         assert_eq!(document.objects.len(), 6);
         fs::remove_dir_all(dir).unwrap();
@@ -690,7 +830,7 @@ mod tests {
         write_pdf(&path, &[RED, GREEN], 0);
         let pages = [page(&path, 0, 0), page(&path, 1, 90)];
 
-        let saved = save(&pages, "split", &Output::Pages, &dir, |_| ()).unwrap();
+        let saved = save_to(&dir, &pages, "split", &Output::Pages).unwrap();
         let folder = PathBuf::from(&saved.path);
         assert_eq!(describe(&folder.join("split 1.pdf")), [((200, 100), RED)]);
         assert_eq!(describe(&folder.join("split 2.pdf")), [((100, 200), GREEN)]);
@@ -699,7 +839,7 @@ mod tests {
             format: "png".into(),
             dpi: 144,
         };
-        let saved = save(&pages, "split", &images, &dir, |_| ()).unwrap();
+        let saved = save_to(&dir, &pages, "split", &images).unwrap();
         assert_eq!(PathBuf::from(&saved.path), dir.join("split (1)"));
         let image = image::open(dir.join("split (1)/split 2.png")).unwrap();
         assert_eq!(image.dimensions(), (200, 400));
@@ -713,7 +853,7 @@ mod tests {
         let path = dir.join("a.pdf");
         write_pdf(&path, &[RED], 0);
         let pages = [page(&path, 0, 0), page(&path, 7, 0)];
-        assert!(save(&pages, "broken", &Output::Pages, &dir, |_| ()).is_err());
+        assert!(save_to(&dir, &pages, "broken", &Output::Pages).is_err());
         assert!(!dir.join("broken").exists());
         fs::remove_dir_all(dir).unwrap();
     }
@@ -734,7 +874,7 @@ mod tests {
             rotation: 0,
         };
         let pages = [picture(&opaque), picture(&transparent)];
-        let saved = save(&pages, "pictures", &Output::Single, &dir, |_| ()).unwrap();
+        let saved = save_to(&dir, &pages, "pictures", &Output::Single).unwrap();
         let pages = describe(Path::new(&saved.path));
         assert_eq!(pages[0].0, (842, 421));
         assert!(pages[0].1[2] > 250 && pages[0].1[0] < 5, "{:?}", pages[0].1);
@@ -745,11 +885,9 @@ mod tests {
 
     #[test]
     fn protected_and_damaged_files_are_refused() {
-        use lopdf::{EncryptionState, EncryptionVersion, Permissions};
-
         let dir = test_dir("pdf-protected");
-        for (user, name) in [("secret", "locked.pdf"), ("", "restricted.pdf")] {
-            let path = dir.join(name);
+        for (user, error) in [("secret", PROTECTED), ("", "pdfRestricted")] {
+            let path = dir.join(format!("{error}.pdf"));
             write_pdf(&path, &[RED], 0);
             let mut document = Document::load(&path).unwrap();
             document.trailer.set(
@@ -769,12 +907,63 @@ mod tests {
             .unwrap();
             document.encrypt(&state).unwrap();
             document.save(&path).unwrap();
-            assert_eq!(open_for_editing(&path).unwrap_err(), PROTECTED, "{name}");
+            assert_eq!(open_for_editing(&path, None).unwrap_err(), error);
+            let wrong = open_for_editing(&path, Some("wrong")).unwrap_err();
+            assert_eq!(wrong == "pdfPasswordWrong", error == PROTECTED);
+            if error == PROTECTED {
+                for password in ["secret", "owner"] {
+                    let cache = PdfCache::default();
+                    assert_eq!(count_pages(&cache, &path, Some(password.into())), Ok(1));
+                    let image = render_page(&cache.open(&path).unwrap(), 0, |_, _| 1.0).unwrap();
+                    assert_eq!(image.to_rgb8().get_pixel(100, 50).0, RED);
+                }
+            }
         }
         let damaged = dir.join("damaged.pdf");
         fs::write(&damaged, b"%PDF-1.7 nothing here").unwrap();
-        assert!(open_for_editing(&damaged).is_err());
-        assert!(open_for_rendering(&damaged).is_err());
+        assert!(open_for_editing(&damaged, None).is_err());
+        assert!(open_for_rendering(&damaged, None).is_err());
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_password_can_be_set_and_removed() {
+        let dir = test_dir("pdf-password");
+        let plain = dir.join("plain.pdf");
+        write_pdf(&plain, &[RED, GREEN], 0);
+        for password in ["secret", "però 密码", &"x".repeat(127)] {
+            let cache = PdfCache::default();
+            let protected = SaveRequest {
+                password: Some(password.into()),
+                ..request(&[page(&plain, 1, 90)], "protected", &Output::Single)
+            };
+            let protected = save(&cache, &protected, &dir, |_| ()).unwrap();
+            let protected = Path::new(&protected.path);
+            assert_eq!(count_pages(&cache, protected, None).unwrap_err(), PROTECTED);
+            let wrong = count_pages(&cache, protected, Some("Secret".into()));
+            assert_eq!(wrong.unwrap_err(), "pdfPasswordWrong");
+            // Once unlocked, it can be previewed and used like any other file.
+            assert_eq!(count_pages(&cache, protected, Some(password.into())), Ok(1));
+            let preview = cache.open(protected).unwrap();
+            let preview = render_page(&preview, 0, |_, _| 1.0).unwrap().to_rgb8();
+            assert_eq!(preview.get_pixel(50, 100).0, GREEN);
+
+            let pages = [page(protected, 0, 0), page(&plain, 0, 0)];
+            let unlocked = request(&pages, "unlocked", &Output::Single);
+            let unlocked = save(&cache, &unlocked, &dir, |_| ()).unwrap();
+            assert_eq!(
+                describe(Path::new(&unlocked.path)),
+                [((100, 200), GREEN), ((200, 100), RED)]
+            );
+        }
+
+        let emoji = SaveRequest {
+            password: Some("🔑".into()),
+            ..request(&[page(&plain, 0, 0)], "emoji", &Output::Pages)
+        };
+        let error = save(&PdfCache::default(), &emoji, &dir, |_| ()).err();
+        assert_eq!(error.as_deref(), Some("passwordUnsupported"));
+        assert!(!dir.join("emoji").exists());
         fs::remove_dir_all(dir).unwrap();
     }
 

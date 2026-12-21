@@ -150,10 +150,10 @@ export const desktopApi = {
     return invoke('image_thumbnail', { filePath })
   },
 
-  /** Rejects when the file is damaged or protected by a password. */
-  async getPdfPageCount(filePath: string): Promise<number> {
+  /** Rejects when the file is damaged, or protected and the password is missing or wrong. */
+  async getPdfPageCount(filePath: string, password?: string): Promise<number> {
     ensureDesktopRuntime()
-    return invoke('pdf_page_count', { filePath })
+    return invoke('pdf_page_count', { filePath, password })
   },
 
   /** PNG bytes of a small preview. */
@@ -165,14 +165,17 @@ export const desktopApi = {
   /** `onProgress` receives the number of pages done. */
   async savePdf(
     pages: PdfPage[],
-    { kind, format, dpi, name }: PdfOptions,
+    { kind, format, dpi, name, password }: PdfOptions,
     onProgress: (done: number) => void,
   ): Promise<PdfOutput> {
     ensureDesktopRuntime()
     return invoke('save_pdf', {
-      pages,
-      name: name.trim() || messages().pdf.defaultName,
-      output: kind === 'images' ? { kind, format, dpi } : { kind },
+      request: {
+        pages,
+        name: name.trim() || messages().pdf.defaultName,
+        output: kind === 'images' ? { kind, format, dpi } : { kind },
+        password: kind === 'images' ? null : password || null,
+      },
       onProgress: new Channel<number>(onProgress),
     })
   },

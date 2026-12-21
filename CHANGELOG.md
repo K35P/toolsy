@@ -22,6 +22,7 @@ The format is inspired by [Keep a Changelog](https://keepachangelog.com/), and t
 
 ### Added (tools)
 
+- **PDF passwords**: PDF files protected by a password can be opened by typing it, and saved without it. New PDF files can get a password, with AES-256 encryption.
 - **Compress**: makes images lighter in the same format, by quality or down to a maximum size. PNG files can also be compressed without any loss.
 - **Resize**: by pixels, percentage or ready-made sizes for social media, keeping the proportions or cutting the excess.
 - **Edit**: crops, rotates and mirrors images, and signs them with a text or logo watermark. The preview shows the final result.

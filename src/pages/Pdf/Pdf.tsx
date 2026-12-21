@@ -2,12 +2,14 @@ import { ArrowUturnRightIcon, FolderOpenIcon, PlusIcon } from '@heroicons/react/
 import { desktopApi } from '@/api/desktop'
 import ChoiceGroup from '@/components/ChoiceGroup'
 import DropZone from '@/components/DropZone'
+import PasswordField from '@/components/PasswordField'
 import RunButton from '@/components/RunButton'
 import { useMessages } from '@/i18n'
 import { usePdf, type PdfOptions } from '@/tools/pdf'
 import { errorMessage, IMAGE_EXTENSIONS } from '@/utils/fileManager'
 import { useShortcuts } from '@/utils/platform'
 import PageGrid from './PageGrid'
+import UnlockDialog from './UnlockDialog'
 
 export default function Pdf() {
   const t = useMessages()
@@ -127,6 +129,21 @@ export default function Pdf() {
                 className="field w-full"
               />
             </label>
+
+            {options.kind !== 'images' && (
+              <div className="mt-3">
+                <PasswordField
+                  label={t.pdf.password}
+                  value={options.password}
+                  placeholder={t.pdf.noPassword}
+                  onChange={(password) => setOptions({ ...options, password })}
+                />
+                {options.password && <p className="mt-2 text-xs text-muted">{t.pdf.passwordHint}</p>}
+                {/[^ -~]/.test(options.password) && (
+                  <p className="mt-2 text-xs text-warn-700">{t.pdf.passwordSymbols}</p>
+                )}
+              </div>
+            )}
           </fieldset>
 
           <RunButton
@@ -142,6 +159,7 @@ export default function Pdf() {
           )}
         </section>
       </div>
+      {pdf.lockedFile && <UnlockDialog key={pdf.lockedFile} path={pdf.lockedFile} />}
     </div>
   )
 }

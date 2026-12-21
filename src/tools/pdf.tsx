@@ -18,6 +18,8 @@ export interface PdfOptions {
   format: 'jpeg' | 'png'
   dpi: 150 | 300
   name: string
+  /** For the new PDF files, empty for none. */
+  password: string
 }
 
 interface PdfContextValue {
@@ -32,6 +34,11 @@ interface PdfContextValue {
   notice: string
   setNotice: (notice: string) => void
   addFiles: (paths: string[]) => Promise<void>
+  /** Protected file waiting for its password. */
+  lockedFile: string | undefined
+  /** Returns the error to show, if any. */
+  unlock: (password: string) => Promise<string | null>
+  skipLocked: () => void
   movePage: (id: number, position: number) => void
   rotatePages: (ids: number[]) => void
   removePage: (id: number) => void
@@ -39,7 +46,7 @@ interface PdfContextValue {
   save: () => Promise<void>
 }
 
-const DEFAULT_OPTIONS: PdfOptions = { kind: 'single', format: 'jpeg', dpi: 150, name: '' }
+const DEFAULT_OPTIONS: PdfOptions = { kind: 'single', format: 'jpeg', dpi: 150, name: '', password: '' }
 
 const PdfContext = createContext<PdfContextValue | null>(null)
 
@@ -50,6 +57,7 @@ export function PdfProvider({ children }: { children: ReactNode }) {
   const [progress, setProgress] = useState<number | null>(null)
   const [output, setOutput] = useState<PdfOutput | null>(null)
   const [notice, setNotice] = useState('')
+  const [locked, setLocked] = useState<string[]>([])
   const nextId = useRef(1)
 
   const setPages: typeof setPagesState = (value) => {
@@ -62,6 +70,31 @@ export function PdfProvider({ children }: { children: ReactNode }) {
     setOutput(null)
   }
 
+  /** `count` is null for pictures. */
+  const addPages = (path: string, count: number | null) => {
+    const added = Array.from({ length: count ?? 1 }, (_, index): PdfPage => ({
+      id: nextId.current++,
+      path,
+      page: count === null ? null : index,
+      rotation: 0,
+    }))
+    setPages((current) => [...current, ...added])
+    setOptionsState((current) => ({ ...current, name: current.name || fileStem(path) }))
+  }
+
+  const skipLocked = () => setLocked((current) => current.slice(1))
+
+  const unlock = async (password: string) => {
+    const [path] = locked
+    try {
+      addPages(path, await desktopApi.getPdfPageCount(path, password))
+      skipLocked()
+      return null
+    } catch (error) {
+      return errorMessage(error, messages().errors.fileUnreadable)
+    }
+  }
+
   const addFiles = async (paths: string[]) => {
     const problems: string[] = []
     setNotice('')
@@ -69,16 +102,12 @@ export function PdfProvider({ children }: { children: ReactNode }) {
     for (const path of paths) {
       try {
         if (!isPdf(path) && !isSupportedImage(path)) throw 'formatUnsupported'
-        const count = isPdf(path) ? await desktopApi.getPdfPageCount(path) : null
-        const added = Array.from({ length: count ?? 1 }, (_, index): PdfPage => ({
-          id: nextId.current++,
-          path,
-          page: count === null ? null : index,
-          rotation: 0,
-        }))
-        setPages((current) => [...current, ...added])
-        setOptionsState((current) => ({ ...current, name: current.name || fileStem(path) }))
+        addPages(path, isPdf(path) ? await desktopApi.getPdfPageCount(path) : null)
       } catch (error) {
+        if (error === 'pdfProtected') {
+          setLocked((current) => (current.includes(path) ? current : [...current, path]))
+          continue
+        }
         problems.push(`${fileName(path)}: ${errorMessage(error, messages().errors.fileUnreadable)}`)
       }
     }
@@ -103,7 +132,7 @@ export function PdfProvider({ children }: { children: ReactNode }) {
 
   const clear = () => {
     setPages([])
-    setOptionsState((current) => ({ ...current, name: '' }))
+    setOptionsState((current) => ({ ...current, name: '', password: '' }))
     setNotice('')
   }
 
@@ -132,6 +161,9 @@ export function PdfProvider({ children }: { children: ReactNode }) {
         notice,
         setNotice,
         addFiles,
+        lockedFile: locked[0],
+        unlock,
+        skipLocked,
         movePage,
         rotatePages,
         removePage,
