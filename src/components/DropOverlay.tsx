@@ -4,17 +4,20 @@ import { useLocation, useNavigate } from 'react-router'
 import { desktopApi } from '@/api/desktop'
 import { useCompressQueue } from '@/tools/compress'
 import { useConvertQueue } from '@/tools/convert'
+import { useResizeQueue } from '@/tools/resize'
 
 /** Accepts files dropped anywhere in the window. Pages that are not tools hand them to the converter. */
 export default function DropOverlay() {
   const convert = useConvertQueue()
   const compress = useCompressQueue()
+  const resize = useResizeQueue()
   const { pathname } = useLocation()
   const navigate = useNavigate()
   const [isDragging, setIsDragging] = useState(false)
 
   const handleDrop = (paths: string[]) => {
     if (pathname === '/compress') return compress.addFiles(paths)
+    if (pathname === '/resize') return resize.addFiles(paths)
     convert.addFiles(paths)
     void navigate('/')
   }
