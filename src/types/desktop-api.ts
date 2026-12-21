@@ -36,6 +36,17 @@ export interface ImageEdits {
   watermark: { source: WatermarkSource; size: number; opacity: number; x: number; y: number } | null
 }
 
+export type MetadataRemoval = 'all' | 'location'
+
+export interface ImageMetadata {
+  /** Latitude and longitude, north and east are positive. */
+  location: [number, number] | null
+  fields: { label: string; value: string }[]
+  otherTags: number
+  /** Kinds of metadata besides EXIF. */
+  blocks: string[]
+}
+
 export interface PdfOutput {
   /** The new file, or the folder that holds the new files. */
   path: string

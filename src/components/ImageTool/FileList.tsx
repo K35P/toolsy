@@ -1,4 +1,5 @@
 import { CheckIcon, FolderOpenIcon, PlusIcon, XMarkIcon } from '@heroicons/react/24/outline'
+import type { ReactNode } from 'react'
 import { desktopApi } from '@/api/desktop'
 import Thumbnail from '@/components/Thumbnail'
 import type { ImageQueue, QueueItem } from '@/tools/createImageQueue'
@@ -35,9 +36,11 @@ function Detail({ item }: { item: QueueItem<unknown> }) {
 interface FileListProps {
   queue: Omit<ImageQueue<unknown>, 'setOptions'>
   onChoose: () => void
+  /** Shown below each file. */
+  renderDetails?: (item: QueueItem<unknown>) => ReactNode
 }
 
-export default function FileList({ queue, onChoose }: FileListProps) {
+export default function FileList({ queue, onChoose, renderDetails }: FileListProps) {
   const { items, progress, removeItem, clear, setNotice } = queue
 
   const open = (action: Promise<unknown>) =>
@@ -60,40 +63,43 @@ export default function FileList({ queue, onChoose }: FileListProps) {
           const name = fileName(item.path)
           const change = sizeChange(item)
           return (
-            <li key={item.id} className="relative flex items-center gap-3.5 py-3">
-              <Thumbnail path={item.path} className="size-12 rounded-xl" />
-              <div className="min-w-0 flex-1">
-                <p className="truncate font-medium" title={item.path}>{name}</p>
-                <p className="text-xs"><Detail item={item} /></p>
-              </div>
+            <li key={item.id} className="relative py-3">
+              <div className="flex items-center gap-3.5">
+                <Thumbnail path={item.path} className="size-12 rounded-xl" />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-medium" title={item.path}>{name}</p>
+                  <p className="text-xs"><Detail item={item} /></p>
+                </div>
 
-              {item.status === 'done' && (
-                <>
-                  <button
-                    onClick={() => open(desktopApi.openConvertedFile(item.result!.path))}
-                    className="btn-soft px-3 py-1.5"
-                  >
-                    Apri
-                  </button>
-                  <span
-                    title={change < 0 ? 'Più leggero dell’originale' : change > 0 ? 'Più pesante dell’originale' : 'Stesso peso dell’originale'}
-                    className={`flex h-7 min-w-14 items-center justify-center gap-1 rounded-full px-2 text-xs font-semibold ${
-                      change > 0 ? 'bg-[#ffefd6] text-[#8a5200]' : 'bg-mint-100 text-mint-700'
-                    }`}
-                  >
-                    {change === 0 ? <CheckIcon aria-label="Completato" className="size-4" /> : `${change > 0 ? '+' : '−'}${Math.abs(change)}%`}
-                  </span>
-                </>
-              )}
-              <button
-                onClick={() => removeItem(item.id)}
-                disabled={item.status === 'running'}
-                aria-label={`Rimuovi ${name} dalla lista`}
-                title="Rimuovi dalla lista"
-                className="btn-icon"
-              >
-                <XMarkIcon className="size-4" />
-              </button>
+                {item.status === 'done' && (
+                  <>
+                    <button
+                      onClick={() => open(desktopApi.openConvertedFile(item.result!.path))}
+                      className="btn-soft px-3 py-1.5"
+                    >
+                      Apri
+                    </button>
+                    <span
+                      title={change < 0 ? 'Più leggero dell’originale' : change > 0 ? 'Più pesante dell’originale' : 'Stesso peso dell’originale'}
+                      className={`flex h-7 min-w-14 items-center justify-center gap-1 rounded-full px-2 text-xs font-semibold ${
+                        change > 0 ? 'bg-[#ffefd6] text-[#8a5200]' : 'bg-mint-100 text-mint-700'
+                      }`}
+                    >
+                      {change === 0 ? <CheckIcon aria-label="Completato" className="size-4" /> : `${change > 0 ? '+' : '−'}${Math.abs(change)}%`}
+                    </span>
+                  </>
+                )}
+                <button
+                  onClick={() => removeItem(item.id)}
+                  disabled={item.status === 'running'}
+                  aria-label={`Rimuovi ${name} dalla lista`}
+                  title="Rimuovi dalla lista"
+                  className="btn-icon"
+                >
+                  <XMarkIcon className="size-4" />
+                </button>
+              </div>
+              {renderDetails && <div className="pl-[62px]">{renderDetails(item)}</div>}
 
               {item.status === 'running' && (
                 <div role="progressbar" aria-label={`Elaborazione di ${name}`} className="absolute inset-x-0 bottom-0 h-0.5 overflow-hidden bg-mint-100">

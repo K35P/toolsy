@@ -33,3 +33,4 @@ quantette = "0.6"
 fast_image_resize = { version = "6", features = ["image", "rayon"] }
 lopdf = "0.48"
 hayro = "0.10"
+kamadak-exif = "0.6.2"

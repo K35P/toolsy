@@ -1,6 +1,7 @@
 mod commands;
 mod compress;
 mod edit;
+mod metadata;
 mod pdf;
 mod resize;
 mod settings;
@@ -47,6 +48,8 @@ pub fn run() {
             edit::edit_preview,
             edit::watermark_preview,
             edit::edit_image,
+            metadata::read_metadata,
+            metadata::remove_metadata,
             pdf::pdf_page_count,
             pdf::pdf_page_preview,
             pdf::save_pdf,

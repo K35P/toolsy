@@ -5,6 +5,7 @@ import { desktopApi } from '@/api/desktop'
 import { useCompressQueue } from '@/tools/compress'
 import { useConvertQueue } from '@/tools/convert'
 import { useEdit } from '@/tools/edit'
+import { useMetadataQueue } from '@/tools/metadata'
 import { usePdf } from '@/tools/pdf'
 import { useResizeQueue } from '@/tools/resize'
 import { isPdf } from '@/utils/fileManager'
@@ -18,6 +19,7 @@ export default function DropOverlay() {
   const compress = useCompressQueue()
   const resize = useResizeQueue()
   const edit = useEdit()
+  const metadata = useMetadataQueue()
   const pdf = usePdf()
   const { pathname } = useLocation()
   const navigate = useNavigate()
@@ -31,6 +33,7 @@ export default function DropOverlay() {
     if (pathname === '/compress') return compress.addFiles(paths)
     if (pathname === '/resize') return resize.addFiles(paths)
     if (pathname === '/edit') return edit.addFiles(paths)
+    if (pathname === '/metadata') return metadata.addFiles(paths)
     convert.addFiles(paths)
     void navigate('/')
   }
