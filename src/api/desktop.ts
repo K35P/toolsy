@@ -1,8 +1,10 @@
 import { invoke, isTauri } from '@tauri-apps/api/core'
+import { getCurrentWebview } from '@tauri-apps/api/webview'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { confirm, open } from '@tauri-apps/plugin-dialog'
 import { openUrl } from '@tauri-apps/plugin-opener'
-import type { AppSettings, ConvertedFileInfo, FolderPickerResult } from '../types/desktop-api'
+import type { AppSettings, ConversionResult, ConvertedFileInfo, FolderPickerResult } from '../types/desktop-api'
+import { IMAGE_EXTENSIONS } from '../utils/fileManager'
 
 const tauriRuntime = isTauri()
 
@@ -39,16 +41,28 @@ export const desktopApi = {
     return getCurrentWindow().close()
   },
 
-  async selectImage(): Promise<string | null> {
+  async selectImages(): Promise<string[]> {
     ensureDesktopRuntime()
     const selected = await open({
-      multiple: false,
+      multiple: true,
       filters: [{
-        name: 'Images',
-        extensions: ['jpg', 'jpeg', 'png', 'webp', 'avif', 'tiff', 'svg'],
+        name: 'Immagini',
+        extensions: IMAGE_EXTENSIONS,
       }],
     })
-    return typeof selected === 'string' ? selected : null
+    return selected ?? []
+  },
+
+  async onFileDrop({ onHover, onDrop }: {
+    onHover: (isHovering: boolean) => void
+    onDrop: (paths: string[]) => void
+  }) {
+    ensureDesktopRuntime()
+    return getCurrentWebview().onDragDropEvent(({ payload }) => {
+      if (payload.type === 'enter') onHover(true)
+      if (payload.type === 'leave' || payload.type === 'drop') onHover(false)
+      if (payload.type === 'drop') onDrop(payload.paths)
+    })
   },
 
   async selectOutputFolder(): Promise<FolderPickerResult> {
@@ -56,7 +70,7 @@ export const desktopApi = {
     const selected = await open({
       directory: true,
       multiple: false,
-      title: 'Select output folder for conversions',
+      title: 'Scegli la cartella di destinazione',
     })
     return {
       canceled: !selected,
@@ -69,9 +83,15 @@ export const desktopApi = {
     return invoke('ensure_conversions_dir')
   },
 
-  async convertImage(filePath: string, format: string, quality?: number): Promise<string> {
+  async convertImage(filePath: string, format: string, quality: number): Promise<ConversionResult> {
     ensureDesktopRuntime()
     return invoke('convert_image', { inputPath: filePath, format, quality })
+  },
+
+  /** PNG bytes of a small preview. */
+  async getThumbnail(filePath: string): Promise<ArrayBuffer> {
+    ensureDesktopRuntime()
+    return invoke('image_thumbnail', { filePath })
   },
 
   async openPath(filePath: string) {

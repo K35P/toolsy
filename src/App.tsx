@@ -1,30 +1,29 @@
-import './css/App.css'
-import SidePanel from './components/SidePanel/SidePanel'
-import { Route, Routes } from 'react-router'
+import { Navigate, Route, Routes } from 'react-router'
+import DropOverlay from './components/DropOverlay'
+import Sidebar from './components/Sidebar'
 import TopBar from './components/TopBar'
-import Home from './pages/Home/Home'
+import Convert from './pages/Convert/Convert'
 import MyFiles from './pages/MyFiles/MyFiles'
 import Settings from './pages/Settings/Settings'
 
-function App() {
+export default function App() {
   return (
-    <div className='App'>
+    <div className="flex h-full flex-col">
       <TopBar />
-
-      <div className='main-content'>
-        <SidePanel />
-
-        <div className='content'>
-          <Routes>
-            <Route path="/" element={<Home />} />
-            <Route path="/files" element={<MyFiles />} />
-            <Route path="/settings" element={<Settings />} />
-          </Routes>
-        </div>
-
+      <div className="flex min-h-0 flex-1">
+        <Sidebar />
+        <main className="min-w-0 flex-1 overflow-y-auto px-6 pb-6">
+          <div className="mx-auto h-full max-w-[1200px]">
+            <Routes>
+              <Route path="/" element={<Convert />} />
+              <Route path="/files" element={<MyFiles />} />
+              <Route path="/settings" element={<Settings />} />
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          </div>
+        </main>
       </div>
+      <DropOverlay />
     </div>
   )
 }
-
-export default App

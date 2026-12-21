@@ -444,6 +444,14 @@ pub fn delete_converted_file(
         .map_err(|e| e.to_string())
 }
 
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ConversionResult {
+    path: String,
+    input_size: u64,
+    output_size: u64,
+}
+
 #[tauri::command]
 pub async fn convert_image(
     app: AppHandle,
@@ -451,7 +459,7 @@ pub async fn convert_image(
     input_path: String,
     format: String,
     quality: Option<u8>,
-) -> Result<String, String> {
+) -> Result<ConversionResult, String> {
     let input = PathBuf::from(&input_path);
     if !input.is_file() {
         return Err("File di input non trovato".into());
@@ -487,10 +495,34 @@ pub async fn convert_image(
             let _ = fs::remove_file(&output);
             return Err(error);
         }
-        Ok(output.to_string_lossy().into_owned())
+        let file_size = |path: &Path| fs::metadata(path).map(|meta| meta.len()).unwrap_or(0);
+        Ok(ConversionResult {
+            input_size: file_size(&input),
+            output_size: file_size(&output),
+            path: output.to_string_lossy().into_owned(),
+        })
     })
     .await
     .map_err(|e| format!("Conversione interrotta: {e}"))?
+}
+
+const THUMBNAIL_SIZE: u32 = 400;
+
+fn encode_thumbnail(path: &Path) -> Result<Vec<u8>, String> {
+    let thumbnail = decode_input(path)?.thumbnail(THUMBNAIL_SIZE, THUMBNAIL_SIZE);
+    let mut png = std::io::Cursor::new(Vec::new());
+    DynamicImage::ImageRgba8(thumbnail.to_rgba8())
+        .write_to(&mut png, image::ImageFormat::Png)
+        .map_err(|e| e.to_string())?;
+    Ok(png.into_inner())
+}
+
+#[tauri::command]
+pub async fn image_thumbnail(file_path: String) -> Result<tauri::ipc::Response, String> {
+    tauri::async_runtime::spawn_blocking(move || encode_thumbnail(Path::new(&file_path)))
+        .await
+        .map_err(|e| format!("Anteprima interrotta: {e}"))?
+        .map(tauri::ipc::Response::new)
 }
 
 #[tauri::command]
@@ -588,7 +620,10 @@ pub fn set_side_panel_state(
 
 #[cfg(test)]
 mod tests {
-    use super::{decode_input, encode_image, encode_tiff_jpeg, path_is_within};
+    use super::{
+        decode_input, encode_image, encode_thumbnail, encode_tiff_jpeg, path_is_within,
+        THUMBNAIL_SIZE,
+    };
     use image::{DynamicImage, GenericImageView, ImageEncoder, Rgb, RgbImage, Rgba, RgbaImage};
     use std::path::PathBuf;
 
@@ -750,6 +785,17 @@ mod tests {
         encode_image(&path, &input, "jpeg", 95).unwrap();
         let decoded = decode_input(&path).unwrap().to_rgb8();
         assert_close(&decoded.get_pixel(8, 8).0, &[100, 50, 25], 4);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn thumbnail_is_a_small_png_with_the_same_proportions() {
+        let dir = test_dir("thumbnail-test");
+        let path = dir.join("large.png");
+        RgbImage::new(1024, 512).save(&path).unwrap();
+        let png = encode_thumbnail(&path).unwrap();
+        let thumbnail = image::load_from_memory(&png).unwrap();
+        assert_eq!(thumbnail.dimensions(), (THUMBNAIL_SIZE, THUMBNAIL_SIZE / 2));
         std::fs::remove_dir_all(dir).unwrap();
     }
 

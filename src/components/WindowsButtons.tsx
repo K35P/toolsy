@@ -1,40 +1,21 @@
-import { desktopApi } from "../api/desktop"
+import { MinusIcon, StopIcon, XMarkIcon } from '@heroicons/react/24/outline'
+import { desktopApi } from '@/api/desktop'
 
 export default function WindowsButtons() {
-  const hasCustomWindowControls = desktopApi.platform !== "darwin"
+  if (desktopApi.platform === 'darwin') return null
 
-  if (!hasCustomWindowControls) return null
+  const button = 'grid h-9 w-12 place-items-center transition-colors'
 
   return (
-    <div className="absolute top-0 right-0 h-8 flex items-center z-[9999]">
-      {/* Minimize */}
-      <button
-        onClick={() => desktopApi.minimize()}
-        aria-label="Minimizza finestra"
-        title="Minimizza"
-        className="w-12 h-7 flex items-center justify-center bg-transparent border-none rounded-none global-hover-bg text-white"
-      >
-        &#8211;
+    <div className="flex">
+      <button onClick={() => desktopApi.minimize()} aria-label="Minimizza finestra" title="Minimizza" className={`${button} hover:bg-black/5`}>
+        <MinusIcon className="size-4" />
       </button>
-
-      {/* Maximize */}
-      <button
-        onClick={() => desktopApi.maximize()}
-        aria-label="Massimizza o ripristina finestra"
-        title="Massimizza o ripristina"
-        className="w-12 h-7 flex items-center justify-center bg-transparent border-none rounded-none global-hover-bg text-white"
-      >
-        ☐
+      <button onClick={() => desktopApi.maximize()} aria-label="Massimizza o ripristina finestra" title="Massimizza o ripristina" className={`${button} hover:bg-black/5`}>
+        <StopIcon className="size-4" />
       </button>
-
-      {/* Close */}
-      <button
-        onClick={() => desktopApi.close()}
-        aria-label="Chiudi finestra"
-        title="Chiudi"
-        className="w-12 h-7 flex items-center justify-center bg-transparent border-none rounded-none hover:bg-red-600/80 text-white"
-      >
-        ✕
+      <button onClick={() => desktopApi.close()} aria-label="Chiudi finestra" title="Chiudi" className={`${button} hover:bg-red-600 hover:text-white`}>
+        <XMarkIcon className="size-4" />
       </button>
     </div>
   )

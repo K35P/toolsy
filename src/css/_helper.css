@@ -1,5 +1,0 @@
-/* CSS Helper classes */
-
-.global-hover-bg:hover {
-  background-color: var(--global-hover-bg);
-}

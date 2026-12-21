@@ -13,6 +13,12 @@ export interface ConvertedFileInfo {
   isDirectory: boolean
 }
 
+export interface ConversionResult {
+  path: string
+  inputSize: number
+  outputSize: number
+}
+
 export interface FolderPickerResult {
   canceled: boolean
   filePaths: string[]

@@ -1,12 +1,11 @@
-import WindowsButtons from "./WindowsButtons"
+import WindowsButtons from './WindowsButtons'
 
+// Draggable strip that also leaves room for the macOS traffic lights.
 export default function TopBar() {
   return (
-    <div className="topbar">
-      <div className="topbar-drag-region" data-tauri-drag-region />
-      <div className="flex">
-        <WindowsButtons />
-      </div>
+    <div className="flex h-10 shrink-0">
+      <div className="flex-1" data-tauri-drag-region />
+      <WindowsButtons />
     </div>
   )
 }
