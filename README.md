@@ -63,7 +63,7 @@ xattr -cr /Applications/Toolsy.app
 - **Resizing** by pixels, percentage or ready-made social media sizes
 - **Editing**: crop, rotate, mirror, and add a text or logo watermark to one or many images
 - **Metadata**: see what a photo reveals (location, date, camera) and remove it with no quality loss, HEIC included
-- **PDF pages**: merge PDFs and images, reorder, rotate, extract, split, or export pages as images
+- **PDF pages**: merge PDFs and images, reorder, rotate, extract, split, or export pages as images. Open protected files with their password, and set or remove one
 - **Size change at a glance** for every image, and one click to try another format or quality
 - **Quality control** for JPEG, WebP, AVIF and TIFF (PNG and TIFF with transparency stay lossless)
 - **SVG input**, rasterized locally (up to 100 megapixels)

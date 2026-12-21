@@ -5781,6 +5781,7 @@ version = "1.0.0"
 dependencies = [
  "dirs 6.0.0",
  "fast_image_resize",
+ "getrandom 0.4.3",
  "hayro",
  "image",
  "kamadak-exif",
