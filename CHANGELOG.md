@@ -23,6 +23,7 @@ The format is inspired by [Keep a Changelog](https://keepachangelog.com/), and t
 ### Added (tools)
 
 - **Compress**: makes images lighter in the same format, by quality or down to a maximum size. PNG files can also be compressed without any loss.
+- **Resize**: by pixels, percentage or ready-made sizes for social media, keeping the proportions or cutting the excess.
 
 ### Changed (interface)
 

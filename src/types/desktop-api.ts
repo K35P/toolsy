@@ -19,6 +19,11 @@ export interface ConversionResult {
   outputSize: number
 }
 
+export type ResizeTarget =
+  | { mode: 'percent'; percent: number }
+  | { mode: 'contain'; width: number | null; height: number | null; enlarge: boolean }
+  | { mode: 'cover'; width: number; height: number }
+
 export interface FolderPickerResult {
   canceled: boolean
   filePaths: string[]

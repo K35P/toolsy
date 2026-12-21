@@ -1,5 +1,6 @@
 mod commands;
 mod compress;
+mod resize;
 mod settings;
 
 use settings::SettingsStore;
@@ -39,6 +40,7 @@ pub fn run() {
             commands::open_conversions_folder,
             commands::convert_image,
             compress::compress_image,
+            resize::resize_image,
             commands::image_thumbnail,
             commands::get_settings,
             commands::update_settings,

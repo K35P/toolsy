@@ -30,3 +30,4 @@ tiff-reader = { version = "0.8.1", default-features = false, features = ["jpeg"]
 mozjpeg = "0.10"
 oxipng = { version = "10", default-features = false, features = ["parallel"] }
 quantette = "0.6"
+fast_image_resize = { version = "6", features = ["image", "rayon"] }

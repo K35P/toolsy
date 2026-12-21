@@ -5,6 +5,7 @@ import App from './App'
 import { GlobalProvider } from './context/GlobalContext'
 import { CompressProvider } from './tools/compress'
 import { ConvertProvider } from './tools/convert'
+import { ResizeProvider } from './tools/resize'
 import './index.css'
 
 ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
@@ -12,9 +13,11 @@ ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
     <GlobalProvider>
       <ConvertProvider>
         <CompressProvider>
-          <BrowserRouter>
-            <App />
-          </BrowserRouter>
+          <ResizeProvider>
+            <BrowserRouter>
+              <App />
+            </BrowserRouter>
+          </ResizeProvider>
         </CompressProvider>
       </ConvertProvider>
     </GlobalProvider>

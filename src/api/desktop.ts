@@ -3,7 +3,7 @@ import { getCurrentWebview } from '@tauri-apps/api/webview'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { confirm, open } from '@tauri-apps/plugin-dialog'
 import { openUrl } from '@tauri-apps/plugin-opener'
-import type { AppSettings, ConversionResult, ConvertedFileInfo, FolderPickerResult } from '../types/desktop-api'
+import type { AppSettings, ConversionResult, ConvertedFileInfo, FolderPickerResult, ResizeTarget } from '../types/desktop-api'
 
 const tauriRuntime = isTauri()
 
@@ -91,6 +91,11 @@ export const desktopApi = {
   async compressImage(filePath: string, quality: number, maxBytes: number | null): Promise<ConversionResult> {
     ensureDesktopRuntime()
     return invoke('compress_image', { inputPath: filePath, quality, maxBytes })
+  },
+
+  async resizeImage(filePath: string, target: ResizeTarget): Promise<ConversionResult> {
+    ensureDesktopRuntime()
+    return invoke('resize_image', { inputPath: filePath, target })
   },
 
   /** PNG bytes of a small preview. */
