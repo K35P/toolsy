@@ -20,6 +20,10 @@ The format is inspired by [Keep a Changelog](https://keepachangelog.com/), and t
 
 - Desktop API adapter is Tauri-only (`src/api/desktop.ts`).
 
+### Added (tools)
+
+- **Compress**: makes images lighter in the same format, by quality or down to a maximum size. PNG files can also be compressed without any loss.
+
 ### Changed (interface)
 
 - New logo and app icon.
@@ -34,6 +38,8 @@ The format is inspired by [Keep a Changelog](https://keepachangelog.com/), and t
 
 ### Fixed
 
+- Photos rotated through EXIF data (most phone photos) are no longer saved sideways.
+- JPEG output uses the mozjpeg encoder, which gives smaller files at the same quality.
 - Deleting a file in My Files now waits for the confirmation dialog.
 - Windows installers include `dav1d.dll`, which the app needs to start.
 - Semi-transparent SVG areas keep their color; transparent TIFF output keeps its alpha channel; JPEG output flattens transparency onto black.

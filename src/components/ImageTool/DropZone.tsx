@@ -7,8 +7,8 @@ const CARDS = [
   { label: 'PNG', className: 'rotate-12 -translate-x-3 translate-y-1.5 bg-[#bcd9ff] group-hover:translate-x-0 group-hover:rotate-[16deg]' },
 ]
 
-/** Empty state of the converter. */
-export default function DropZone({ onChoose }: { onChoose: () => void }) {
+/** Empty state of an image tool. */
+export default function DropZone({ formats, onChoose }: { formats: string; onChoose: () => void }) {
   return (
     <div
       onClick={onChoose}
@@ -25,7 +25,7 @@ export default function DropZone({ onChoose }: { onChoose: () => void }) {
         ))}
       </div>
       <h2 className="mt-6 text-2xl font-bold tracking-tight">Trascina qui le tue immagini</h2>
-      <p className="mt-1 text-[#46505a]">JPEG, PNG, WebP, AVIF, TIFF o SVG</p>
+      <p className="mt-1 text-[#46505a]">{formats}</p>
       <button
         onClick={(event) => {
           event.stopPropagation()

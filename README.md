@@ -54,6 +54,7 @@ xattr -cr /Applications/Toolsy.app
 ## Features
 
 - **Batch conversion** to JPEG, PNG, WebP, AVIF and TIFF, by drag and drop or from the file dialog
+- **Compression** in the same format, by quality or down to a maximum size (lossless PNG included)
 - **Size change at a glance** for every image, and one click to try another format or quality
 - **Quality control** for JPEG, WebP, AVIF and TIFF (PNG and TIFF with transparency stay lossless)
 - **SVG input**, rasterized locally (up to 100 megapixels)
@@ -62,7 +63,7 @@ xattr -cr /Applications/Toolsy.app
 - **Remembers your choices**: last format and quality, output folder, sidebar state
 - **Keyboard shortcuts**: <kbd>⌘</kbd>/<kbd>Ctrl</kbd> + <kbd>O</kbd> to add images, <kbd>⌘</kbd>/<kbd>Ctrl</kbd> + <kbd>Enter</kbd> to convert
 
-Coming next: compress, resize, edit and PDF tools.
+Coming next: resize, edit and PDF tools.
 
 ### Supported formats
 

@@ -2,15 +2,15 @@ use crate::settings::{AppSettings, SettingsStore};
 use image::{
     codecs::{
         avif::AvifEncoder,
-        jpeg::JpegEncoder,
         png::{CompressionType, FilterType, PngEncoder},
     },
+    metadata::Orientation,
     DynamicImage, ImageDecoder, ImageEncoder, Limits,
 };
 use serde::{Deserialize, Serialize};
 use std::{
     fs,
-    io::BufWriter,
+    io::{Cursor, ErrorKind, Write},
     path::{Path, PathBuf},
     sync::Mutex,
     time::UNIX_EPOCH,
@@ -19,7 +19,7 @@ use tauri::{AppHandle, Manager, State};
 
 const MAX_SVG_PIXELS: u64 = 100_000_000;
 
-fn decode_input(path: &Path) -> Result<DynamicImage, String> {
+pub(crate) fn decode_input(path: &Path) -> Result<DynamicImage, String> {
     if path
         .extension()
         .and_then(|extension| extension.to_str())
@@ -92,7 +92,10 @@ fn decode_to_srgb(
     decoder.set_limits(limits)?;
     // A broken profile is not a reason to refuse an otherwise readable image.
     let profile = decoder.icc_profile().ok().flatten();
-    let image = DynamicImage::from_decoder(decoder)?;
+    // Output files carry no EXIF data either, so the rotation must be applied to the pixels.
+    let orientation = decoder.orientation().unwrap_or(Orientation::NoTransforms);
+    let mut image = DynamicImage::from_decoder(decoder)?;
+    image.apply_orientation(orientation);
     Ok(match profile {
         Some(profile) => convert_to_srgb(image, &profile),
         None => image,
@@ -179,7 +182,7 @@ fn decode_tiff_jpeg(path: &Path) -> Result<DynamicImage, String> {
     }
 }
 
-fn encode_tiff_jpeg(path: &Path, image: &DynamicImage, quality: u8) -> Result<(), String> {
+fn encode_tiff_jpeg(image: &DynamicImage, quality: u8) -> Result<Vec<u8>, String> {
     use tiff_core::PhotometricInterpretation;
     use tiff_writer::{ImageBuilder, JpegOptions, TiffWriter, WriteOptions};
 
@@ -193,8 +196,9 @@ fn encode_tiff_jpeg(path: &Path, image: &DynamicImage, quality: u8) -> Result<()
         .photometric(PhotometricInterpretation::YCbCr)
         .strips(rows_per_strip)
         .jpeg_options(JpegOptions { quality });
-    let file = fs::File::create(path).map_err(|e| e.to_string())?;
-    let mut writer = TiffWriter::new(file, WriteOptions::default()).map_err(|e| e.to_string())?;
+    let mut bytes = Cursor::new(Vec::new());
+    let mut writer =
+        TiffWriter::new(&mut bytes, WriteOptions::default()).map_err(|e| e.to_string())?;
     let handle = writer.add_image(builder).map_err(|e| e.to_string())?;
     let samples_per_strip = (width as usize) * (rows_per_strip as usize) * 3;
     for (index, strip) in rgb.as_raw().chunks(samples_per_strip).enumerate() {
@@ -204,11 +208,11 @@ fn encode_tiff_jpeg(path: &Path, image: &DynamicImage, quality: u8) -> Result<()
             .map_err(|e| e.to_string())?;
     }
     writer.finish().map_err(|e| e.to_string())?;
-    Ok(())
+    Ok(bytes.into_inner())
 }
 
 /// JPEG-in-TIFF cannot hold transparency, so transparent images use lossless LZW.
-fn encode_tiff_rgba(path: &Path, image: &DynamicImage) -> Result<(), String> {
+fn encode_tiff_rgba(image: &DynamicImage) -> Result<Vec<u8>, String> {
     use tiff_core::{Compression, ExtraSample, PhotometricInterpretation, Predictor};
     use tiff_writer::{ImageBuilder, TiffWriter, WriteOptions};
 
@@ -223,8 +227,9 @@ fn encode_tiff_rgba(path: &Path, image: &DynamicImage) -> Result<(), String> {
         .compression(Compression::Lzw)
         .predictor(Predictor::Horizontal)
         .strips(rows_per_strip);
-    let file = fs::File::create(path).map_err(|e| e.to_string())?;
-    let mut writer = TiffWriter::new(file, WriteOptions::default()).map_err(|e| e.to_string())?;
+    let mut bytes = Cursor::new(Vec::new());
+    let mut writer =
+        TiffWriter::new(&mut bytes, WriteOptions::default()).map_err(|e| e.to_string())?;
     let handle = writer.add_image(builder).map_err(|e| e.to_string())?;
     let samples_per_strip = (width as usize) * (rows_per_strip as usize) * 4;
     for (index, strip) in rgba.as_raw().chunks(samples_per_strip).enumerate() {
@@ -233,29 +238,39 @@ fn encode_tiff_rgba(path: &Path, image: &DynamicImage) -> Result<(), String> {
             .map_err(|e| e.to_string())?;
     }
     writer.finish().map_err(|e| e.to_string())?;
-    Ok(())
+    Ok(bytes.into_inner())
 }
 
-fn encode_image(
-    path: &Path,
+/// JPEG with the mozjpeg encoder, which gives smaller files at the same quality.
+fn encode_jpeg(image: &DynamicImage, quality: u8) -> Result<Vec<u8>, String> {
+    let rgb = flatten_to_rgb(image);
+    // libjpeg reports its errors by unwinding.
+    std::panic::catch_unwind(|| -> std::io::Result<Vec<u8>> {
+        let mut encoder = mozjpeg::Compress::new(mozjpeg::ColorSpace::JCS_RGB);
+        encoder.set_size(rgb.width() as usize, rgb.height() as usize);
+        encoder.set_quality(f32::from(quality));
+        if quality >= 90 {
+            encoder.set_chroma_sampling_pixel_sizes((1, 1), (1, 1));
+        }
+        let mut encoder = encoder.start_compress(Vec::new())?;
+        encoder.write_scanlines(rgb.as_raw())?;
+        encoder.finish()
+    })
+    .map_err(|_| "Impossibile creare il file JPEG".to_string())?
+    .map_err(|e| e.to_string())
+}
+
+pub(crate) fn encode_image(
     image: &DynamicImage,
     format: &str,
     quality: u8,
-) -> Result<(), String> {
+) -> Result<Vec<u8>, String> {
     match format {
-        "jpg" | "jpeg" => {
-            let rgb = flatten_to_rgb(image);
-            let file = fs::File::create(path).map_err(|e| e.to_string())?;
-            let mut writer = BufWriter::new(file);
-            JpegEncoder::new_with_quality(&mut writer, quality)
-                .encode_image(&DynamicImage::ImageRgb8(rgb))
-                .map_err(|e| e.to_string())?;
-        }
+        "jpg" | "jpeg" => encode_jpeg(image, quality),
         "png" => {
             let rgba = image.to_rgba8();
-            let file = fs::File::create(path).map_err(|e| e.to_string())?;
-            let mut writer = BufWriter::new(file);
-            PngEncoder::new_with_quality(&mut writer, CompressionType::Best, FilterType::Adaptive)
+            let mut bytes = Vec::new();
+            PngEncoder::new_with_quality(&mut bytes, CompressionType::Best, FilterType::Adaptive)
                 .write_image(
                     rgba.as_raw(),
                     rgba.width(),
@@ -263,18 +278,18 @@ fn encode_image(
                     image::ExtendedColorType::Rgba8,
                 )
                 .map_err(|e| e.to_string())?;
+            Ok(bytes)
         }
         "webp" => {
             let memory = webp::Encoder::from_image(image)
                 .map_err(|e| format!("Immagine WebP non valida: {e}"))?
                 .encode(quality as f32);
-            fs::write(path, &*memory).map_err(|e| e.to_string())?;
+            Ok(memory.to_vec())
         }
         "avif" => {
             let rgba = image.to_rgba8();
-            let file = fs::File::create(path).map_err(|e| e.to_string())?;
-            let mut writer = BufWriter::new(file);
-            AvifEncoder::new_with_speed_quality(&mut writer, 6, quality)
+            let mut bytes = Vec::new();
+            AvifEncoder::new_with_speed_quality(&mut bytes, 6, quality)
                 .write_image(
                     rgba.as_raw(),
                     rgba.width(),
@@ -282,15 +297,15 @@ fn encode_image(
                     image::ExtendedColorType::Rgba8,
                 )
                 .map_err(|e| e.to_string())?;
+            Ok(bytes)
         }
-        "tiff" if has_transparency(image) => encode_tiff_rgba(path, image)?,
-        "tiff" => encode_tiff_jpeg(path, image, quality)?,
-        _ => return Err(format!("Formato non supportato: {format}")),
+        "tif" | "tiff" if has_transparency(image) => encode_tiff_rgba(image),
+        "tif" | "tiff" => encode_tiff_jpeg(image, quality),
+        _ => Err(format!("Formato non supportato: {format}")),
     }
-    Ok(())
 }
 
-fn effective_output_dir(
+pub(crate) fn effective_output_dir(
     app: &AppHandle,
     settings: &Mutex<SettingsStore>,
 ) -> Result<PathBuf, String> {
@@ -452,6 +467,73 @@ pub struct ConversionResult {
     output_size: u64,
 }
 
+pub(crate) struct ToolOutput {
+    pub bytes: Vec<u8>,
+    pub extension: String,
+}
+
+fn save_output(
+    input: &Path,
+    output_dir: &Path,
+    output: &ToolOutput,
+) -> Result<ConversionResult, String> {
+    let stem = input
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .ok_or("Nome file non valido")?;
+    let path = write_new_file(output_dir, stem, &output.extension, &output.bytes)?;
+    Ok(ConversionResult {
+        input_size: fs::metadata(input).map(|meta| meta.len()).unwrap_or(0),
+        output_size: output.bytes.len() as u64,
+        path: path.to_string_lossy().into_owned(),
+    })
+}
+
+/// Writes to `stem.extension`, or to `stem (1).extension` and so on: never over an existing file.
+pub(crate) fn write_new_file(
+    dir: &Path,
+    stem: &str,
+    extension: &str,
+    bytes: &[u8],
+) -> Result<PathBuf, String> {
+    let mut path = dir.join(format!("{stem}.{extension}"));
+    let mut suffix = 1;
+    let mut file = loop {
+        match fs::File::create_new(&path) {
+            Ok(file) => break file,
+            Err(error) if error.kind() == ErrorKind::AlreadyExists => {
+                path = dir.join(format!("{stem} ({suffix}).{extension}"));
+                suffix += 1;
+            }
+            Err(error) => return Err(format!("Impossibile salvare il file: {error}")),
+        }
+    };
+    if let Err(error) = file.write_all(bytes) {
+        drop(file);
+        let _ = fs::remove_file(&path);
+        return Err(format!("Impossibile salvare il file: {error}"));
+    }
+    Ok(path)
+}
+
+/// Runs a tool on one file, off the main thread, and saves its output in the output folder.
+pub(crate) async fn run_tool(
+    app: &AppHandle,
+    settings: &Mutex<SettingsStore>,
+    input_path: String,
+    tool: impl FnOnce(&Path) -> Result<ToolOutput, String> + Send + 'static,
+) -> Result<ConversionResult, String> {
+    let input = PathBuf::from(input_path);
+    if !input.is_file() {
+        return Err("File di input non trovato".into());
+    }
+    let output_dir = effective_output_dir(app, settings)?;
+    fs::create_dir_all(&output_dir).map_err(|e| e.to_string())?;
+    tauri::async_runtime::spawn_blocking(move || save_output(&input, &output_dir, &tool(&input)?))
+        .await
+        .map_err(|e| format!("Operazione interrotta: {e}"))?
+}
+
 #[tauri::command]
 pub async fn convert_image(
     app: AppHandle,
@@ -460,57 +542,30 @@ pub async fn convert_image(
     format: String,
     quality: Option<u8>,
 ) -> Result<ConversionResult, String> {
-    let input = PathBuf::from(&input_path);
-    if !input.is_file() {
-        return Err("File di input non trovato".into());
-    }
-    let ext = format.to_lowercase();
+    let extension = format.to_lowercase();
     if !matches!(
-        ext.as_str(),
+        extension.as_str(),
         "jpg" | "jpeg" | "png" | "webp" | "avif" | "tiff"
     ) {
-        return Err(format!("Formato non supportato: {ext}"));
+        return Err(format!("Formato non supportato: {extension}"));
     }
-    let output_dir = effective_output_dir(&app, &settings)?;
-    fs::create_dir_all(&output_dir).map_err(|e| e.to_string())?;
-    tauri::async_runtime::spawn_blocking(move || {
-        let stem = input
-            .file_stem()
-            .and_then(|s| s.to_str())
-            .ok_or("Nome file non valido")?;
-        let mut output = output_dir.join(format!("{stem}.{ext}"));
-        let mut suffix = 1;
-        while output.exists() {
-            output = output_dir.join(format!("{stem} ({suffix}).{ext}"));
-            suffix += 1;
-        }
-        let result = (|| -> Result<(), String> {
-            let decoded = decode_input(&input)?;
-            let q = quality
-                .unwrap_or(if ext == "avif" { 50 } else { 80 })
-                .clamp(1, 100);
-            encode_image(&output, &decoded, &ext, q)
-        })();
-        if let Err(error) = result {
-            let _ = fs::remove_file(&output);
-            return Err(error);
-        }
-        let file_size = |path: &Path| fs::metadata(path).map(|meta| meta.len()).unwrap_or(0);
-        Ok(ConversionResult {
-            input_size: file_size(&input),
-            output_size: file_size(&output),
-            path: output.to_string_lossy().into_owned(),
+    run_tool(&app, &settings, input_path, move |input| {
+        let quality = quality
+            .unwrap_or(if extension == "avif" { 50 } else { 80 })
+            .clamp(1, 100);
+        Ok(ToolOutput {
+            bytes: encode_image(&decode_input(input)?, &extension, quality)?,
+            extension,
         })
     })
     .await
-    .map_err(|e| format!("Conversione interrotta: {e}"))?
 }
 
 const THUMBNAIL_SIZE: u32 = 400;
 
 fn encode_thumbnail(path: &Path) -> Result<Vec<u8>, String> {
     let thumbnail = decode_input(path)?.thumbnail(THUMBNAIL_SIZE, THUMBNAIL_SIZE);
-    let mut png = std::io::Cursor::new(Vec::new());
+    let mut png = Cursor::new(Vec::new());
     DynamicImage::ImageRgba8(thumbnail.to_rgba8())
         .write_to(&mut png, image::ImageFormat::Png)
         .map_err(|e| e.to_string())?;
@@ -622,7 +677,7 @@ pub fn set_side_panel_state(
 mod tests {
     use super::{
         decode_input, encode_image, encode_thumbnail, encode_tiff_jpeg, path_is_within,
-        THUMBNAIL_SIZE,
+        write_new_file, THUMBNAIL_SIZE,
     };
     use image::{DynamicImage, GenericImageView, ImageEncoder, Rgb, RgbImage, Rgba, RgbaImage};
     use std::path::PathBuf;
@@ -652,7 +707,8 @@ mod tests {
             *pixel = Rgb([(x * 7) as u8, (y * 9) as u8, ((x + y) * 4) as u8]);
         }
 
-        encode_tiff_jpeg(&path, &DynamicImage::ImageRgb8(input.clone()), 80).unwrap();
+        let bytes = encode_tiff_jpeg(&DynamicImage::ImageRgb8(input.clone()), 80).unwrap();
+        std::fs::write(&path, bytes).unwrap();
         let decoded = tiff_reader::TiffFile::open(&path)
             .unwrap()
             .read_decoded_image::<u8>(0)
@@ -677,7 +733,7 @@ mod tests {
 
         for format in ["jpeg", "png", "webp", "avif", "tiff"] {
             let path = dir.join(format!("output.{format}"));
-            encode_image(&path, &input, format, 80).unwrap();
+            std::fs::write(&path, encode_image(&input, format, 80).unwrap()).unwrap();
             assert!(
                 std::fs::metadata(&path).unwrap().len() > 16,
                 "empty {format} output"
@@ -775,14 +831,14 @@ mod tests {
 
         for format in ["png", "tiff"] {
             let path = dir.join(format!("alpha.{format}"));
-            encode_image(&path, &input, format, 80).unwrap();
+            std::fs::write(&path, encode_image(&input, format, 80).unwrap()).unwrap();
             let decoded = decode_input(&path).unwrap().to_rgba8();
             assert_eq!(decoded.dimensions(), (16, 300));
             assert!(decoded.pixels().all(|p| p.0 == pixel), "{format} changed");
         }
 
         let path = dir.join("alpha.jpeg");
-        encode_image(&path, &input, "jpeg", 95).unwrap();
+        std::fs::write(&path, encode_image(&input, "jpeg", 95).unwrap()).unwrap();
         let decoded = decode_input(&path).unwrap().to_rgb8();
         assert_close(&decoded.get_pixel(8, 8).0, &[100, 50, 25], 4);
         std::fs::remove_dir_all(dir).unwrap();
@@ -796,6 +852,34 @@ mod tests {
         let png = encode_thumbnail(&path).unwrap();
         let thumbnail = image::load_from_memory(&png).unwrap();
         assert_eq!(thumbnail.dimensions(), (THUMBNAIL_SIZE, THUMBNAIL_SIZE / 2));
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn existing_files_are_never_overwritten() {
+        let dir = test_dir("new-file-test");
+        let first = write_new_file(&dir, "photo", "png", b"one").unwrap();
+        let second = write_new_file(&dir, "photo", "png", b"two").unwrap();
+        assert_eq!(second, dir.join("photo (1).png"));
+        assert_eq!(std::fs::read(first).unwrap(), b"one");
+        assert_eq!(std::fs::read(second).unwrap(), b"two");
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn exif_orientation_is_applied_to_the_pixels() {
+        let dir = test_dir("orientation-test");
+        let path = dir.join("rotated.jpeg");
+        let jpeg = encode_image(&DynamicImage::new_rgb8(32, 16), "jpeg", 80).unwrap();
+        // Minimal EXIF segment with orientation 6: rotate by 90 degrees to display.
+        let mut exif = b"Exif\0\0MM\0\x2a\0\0\0\x08\0\x01".to_vec();
+        exif.extend([1, 0x12, 0, 3, 0, 0, 0, 1, 0, 6, 0, 0, 0, 0, 0, 0]);
+        let mut bytes = jpeg[..2].to_vec();
+        bytes.extend([0xff, 0xe1, 0, exif.len() as u8 + 2]);
+        bytes.extend(exif);
+        bytes.extend(&jpeg[2..]);
+        std::fs::write(&path, bytes).unwrap();
+        assert_eq!(decode_input(&path).unwrap().dimensions(), (16, 32));
         std::fs::remove_dir_all(dir).unwrap();
     }
 
