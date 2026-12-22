@@ -10,7 +10,10 @@ There is no stable release yet. The [continuous build](https://github.com/K35P/t
 
 ### Added
 
-- **Convert** several images at once to JPEG, PNG, WebP, AVIF or TIFF, from the file dialog or by dropping them anywhere in the window. Each result shows how much its size changed, and can be converted again with other options.
+- **Convert** several images at once to JPEG, PNG, WebP, AVIF, GIF, TIFF, JPEG XL, ICO, BMP, TGA, QOI or PPM, from the file dialog or by dropping them anywhere in the window. Each result shows how much its size changed, and can be converted again with other options.
+- **More formats to convert from**: GIF, BMP, ICO, JPEG XL, JPEG 2000, Photoshop (PSD and PSB), TGA, QOI, DDS, HDR, OpenEXR and PPM. They can be put in a PDF too.
+- **Animations** are kept when a GIF, WebP or animated PNG file is converted to GIF or WebP.
+- JPEG files saved by browsers as `.jfif` can be opened in every tool.
 - **Compress**: makes images lighter in the same format, by quality or down to a maximum size. PNG files can also be compressed without any loss.
 - **Compress PDF files**, by quality or down to a maximum size, in the same tool as the images. Only the pictures inside are compressed: text, links, bookmarks and forms stay, and protected files keep their password. Digitally signed files are refused, because any change would invalidate the signature.
 - **Resize**: by pixels, percentage or ready-made sizes for social media, keeping the proportions or cutting the excess.
@@ -32,6 +35,7 @@ There is no stable release yet. The [continuous build](https://github.com/K35P/t
 
 - The app now runs on Tauri 2 and Rust instead of Electron. Settings of the old version are imported on first launch.
 - New interface with a collapsible sidebar, new logo and new app icon.
+- Transparent images converted to JPEG get a white background instead of a black one. The color can be chosen.
 - The last format and quality are remembered.
 - JPEG files are smaller at the same quality, thanks to the mozjpeg encoder.
 - Compress and Resize remove the metadata, location included, even when a file is already small enough or of the right size.
@@ -39,9 +43,10 @@ There is no stable release yet. The [continuous build](https://github.com/K35P/t
 
 ### Fixed
 
+- Black and white photos and 16 bit images can be converted to WebP.
 - Photos rotated through EXIF data (most phone photos) are no longer saved sideways.
 - Images with an embedded RGB color profile (e.g. Display P3) are converted to sRGB.
-- Semi-transparent SVG areas keep their color; transparent TIFF output keeps its alpha channel; JPEG output flattens transparency onto black.
+- Semi-transparent SVG areas keep their color; transparent TIFF output keeps its alpha channel.
 - Deleting a file in My Files now waits for the confirmation dialog.
 - Errors while saving the output folder or managing files are now shown.
 - A damaged `settings.json` falls back to defaults instead of blocking the app.

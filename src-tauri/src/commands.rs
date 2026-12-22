@@ -20,87 +20,140 @@ use tauri::{AppHandle, Manager, State};
 
 const MAX_SVG_PIXELS: u64 = 100_000_000;
 
+pub(crate) fn is_svg(path: &Path) -> bool {
+    matches!(lowercase_extension(path).as_str(), "svg" | "svgz")
+}
+
+/// Draws an SVG file, enlarged when its longest side is under `min_side`.
+pub(crate) fn decode_svg(path: &Path, min_side: u32) -> Result<DynamicImage, String> {
+    let data = fs::read(path).map_err(|e| format!("fileUnreadable: {e}"))?;
+    let mut options = resvg::usvg::Options::default();
+    options.fontdb_mut().load_system_fonts();
+    let tree =
+        resvg::usvg::Tree::from_data(&data, &options).map_err(|e| format!("svgInvalid: {e}"))?;
+    let longest = tree.size().width().max(tree.size().height());
+    let scale = (min_side as f32 / longest).max(1.0);
+    let size = tree
+        .size()
+        .to_int_size()
+        .scale_by(scale)
+        .ok_or("svgInvalid")?;
+    let pixel_count = u64::from(size.width()) * u64::from(size.height());
+    if size.width() == 0 || size.height() == 0 || pixel_count > MAX_SVG_PIXELS {
+        return Err("tooLarge".into());
+    }
+    let mut pixmap =
+        resvg::tiny_skia::Pixmap::new(size.width(), size.height()).ok_or("svgInvalid")?;
+    resvg::render(
+        &tree,
+        resvg::tiny_skia::Transform::from_scale(scale, scale),
+        &mut pixmap.as_mut(),
+    );
+    // tiny-skia stores premultiplied pixels, the image crate expects straight alpha.
+    let pixels = pixmap
+        .pixels()
+        .iter()
+        .flat_map(|pixel| {
+            let color = pixel.demultiply();
+            [color.red(), color.green(), color.blue(), color.alpha()]
+        })
+        .collect::<Vec<_>>();
+    image::RgbaImage::from_raw(size.width(), size.height(), pixels)
+        .map(DynamicImage::ImageRgba8)
+        .ok_or_else(|| "svgInvalid".into())
+}
+
 pub(crate) fn decode_input(path: &Path) -> Result<DynamicImage, String> {
-    if path
-        .extension()
-        .and_then(|extension| extension.to_str())
-        .is_some_and(|extension| extension.eq_ignore_ascii_case("svg"))
-    {
-        let data = fs::read(path).map_err(|e| format!("fileUnreadable: {e}"))?;
-        let mut options = resvg::usvg::Options::default();
-        options.fontdb_mut().load_system_fonts();
-        let tree = resvg::usvg::Tree::from_data(&data, &options)
-            .map_err(|e| format!("svgInvalid: {e}"))?;
-        let size = tree.size().to_int_size();
-        let pixel_count = u64::from(size.width()) * u64::from(size.height());
-        if size.width() == 0 || size.height() == 0 || pixel_count > MAX_SVG_PIXELS {
-            return Err("tooLarge".into());
-        }
-        let mut pixmap =
-            resvg::tiny_skia::Pixmap::new(size.width(), size.height()).ok_or("svgInvalid")?;
-        resvg::render(
-            &tree,
-            resvg::tiny_skia::Transform::default(),
-            &mut pixmap.as_mut(),
-        );
-        // tiny-skia stores premultiplied pixels, the image crate expects straight alpha.
-        let pixels = pixmap
-            .pixels()
-            .iter()
-            .flat_map(|pixel| {
-                let color = pixel.demultiply();
-                [color.red(), color.green(), color.blue(), color.alpha()]
-            })
-            .collect::<Vec<_>>();
-        let image =
-            image::RgbaImage::from_raw(size.width(), size.height(), pixels).ok_or("svgInvalid")?;
-        return Ok(DynamicImage::ImageRgba8(image));
+    if is_svg(path) {
+        return decode_svg(path, 0);
     }
 
-    if has_heic_content(path).map_err(|e| format!("fileUnreadable: {e}"))? {
-        let data = fs::read(path).map_err(|e| format!("fileUnreadable: {e}"))?;
-        let (image, profile) = crate::heic::read(&data)?;
-        return Ok(match profile {
-            Some(profile) => convert_to_srgb(image, &profile),
-            None => image,
-        });
+    // The content decides, because files are often renamed. This is enough to recognize it.
+    let mut start = Vec::new();
+    fs::File::open(path)
+        .and_then(|file| file.take(256).read_to_end(&mut start))
+        .map_err(|e| format!("fileUnreadable: {e}"))?;
+    let read = || fs::read(path).map_err(|e| format!("fileUnreadable: {e}"));
+    let unreadable = |error| format!("imageUnreadable: {error}");
+    if crate::heic::is_heic(&start) {
+        return crate::heic::read(&read()?).map(in_srgb);
+    }
+    if crate::psd::is_psd(&start) {
+        return crate::psd::read(&read()?).map(in_srgb);
+    }
+    if start.starts_with(b"\xff\x0a") || start.starts_with(b"\0\0\0\x0cJXL \r\n\x87\n") {
+        let decoder = jxl_oxide::integration::JxlDecoder::new(Cursor::new(read()?));
+        return decoder.and_then(decode_to_srgb).map_err(unreadable);
+    }
+    if start.starts_with(b"\xff\x4f\xff\x51") || start.starts_with(b"\0\0\0\x0cjP  \r\n\x87\n") {
+        let decoder = hayro_jpeg2000::integration::Jp2Decoder::new(Cursor::new(read()?));
+        return decoder.and_then(decode_to_srgb).map_err(unreadable);
     }
 
     let reader = image::ImageReader::open(path)
         .map_err(|e| format!("fileUnreadable: {e}"))?
         .with_guessed_format()
         .map_err(|e| e.to_string())?;
-    let decoded = decode_to_srgb(reader);
-
-    match decoded {
+    let is_linear = matches!(
+        reader.format(),
+        Some(image::ImageFormat::Hdr | image::ImageFormat::OpenExr)
+    );
+    match reader.into_decoder().and_then(decode_to_srgb) {
+        Ok(image) if is_linear => Ok(from_linear_light(&image)),
         Ok(image) => Ok(image),
-        Err(image_error)
-            if path
-                .extension()
-                .and_then(|extension| extension.to_str())
-                .is_some_and(|extension| {
-                    matches!(extension.to_ascii_lowercase().as_str(), "tif" | "tiff")
-                }) =>
-        {
+        Err(image_error) if matches!(lowercase_extension(path).as_str(), "tif" | "tiff") => {
             decode_tiff_jpeg(path)
                 .map_err(|tiff_error| format!("imageUnreadable: {image_error}; {tiff_error}"))
         }
-        Err(error) => Err(format!("imageUnreadable: {error}")),
+        Err(error) => Err(unreadable(error)),
     }
 }
 
-fn has_heic_content(path: &Path) -> std::io::Result<bool> {
-    // Enough for the list of brands, which comes first.
-    let mut start = Vec::new();
-    fs::File::open(path)?.take(256).read_to_end(&mut start)?;
-    Ok(crate::heic::is_heic(&start))
+fn in_srgb((image, profile): (DynamicImage, Option<ColorProfile>)) -> DynamicImage {
+    match profile {
+        Some(profile) => convert_to_srgb(image, &profile),
+        None => image,
+    }
+}
+
+/// HDR and OpenEXR files hold amounts of light, already multiplied by the transparency.
+/// What is brighter than white becomes white.
+fn from_linear_light(image: &DynamicImage) -> DynamicImage {
+    let light = image.to_rgba32f();
+    let to_srgb = |value: f32| {
+        let value = if value.is_nan() {
+            0.0
+        } else {
+            value.clamp(0.0, 1.0)
+        };
+        let value = if value <= 0.003_130_8 {
+            value * 12.92
+        } else {
+            1.055 * value.powf(1.0 / 2.4) - 0.055
+        };
+        (value * 255.0).round() as u8
+    };
+    let pixels = image::RgbaImage::from_fn(light.width(), light.height(), |x, y| {
+        let [red, green, blue, alpha] = light.get_pixel(x, y).0;
+        let divisor = if alpha > 0.0 { alpha } else { 1.0 };
+        let color = |channel: f32| to_srgb(channel / divisor);
+        let alpha = (alpha.clamp(0.0, 1.0) * 255.0).round() as u8;
+        image::Rgba([color(red), color(green), color(blue), alpha])
+    });
+    let pixels = DynamicImage::ImageRgba8(pixels);
+    if image.color().has_alpha() {
+        pixels
+    } else {
+        DynamicImage::ImageRgb8(pixels.into_rgb8())
+    }
 }
 
 /// Format for the tools that keep the one of the input file. HEIC can only be read.
+/// Browsers often save JPEG files with unusual extensions.
 pub(crate) fn kept_format(input: &Path, image: &DynamicImage) -> String {
     match lowercase_extension(input).as_str() {
         "heic" | "heif" | "hif" if has_transparency(image) => "png".into(),
-        "heic" | "heif" | "hif" => "jpg".into(),
+        "heic" | "heif" | "hif" | "jfif" | "jpe" => "jpg".into(),
         extension => extension.into(),
     }
 }
@@ -112,10 +165,7 @@ pub(crate) fn lowercase_extension(path: &Path) -> String {
         .to_ascii_lowercase()
 }
 
-fn decode_to_srgb(
-    reader: image::ImageReader<std::io::BufReader<fs::File>>,
-) -> image::ImageResult<DynamicImage> {
-    let mut decoder = reader.into_decoder()?;
+fn decode_to_srgb(mut decoder: impl ImageDecoder) -> image::ImageResult<DynamicImage> {
     // Same allocation guard that ImageReader::decode() applies.
     let mut limits = Limits::default();
     limits.reserve(decoder.total_bytes())?;
@@ -138,7 +188,7 @@ fn decode_to_srgb(
 
 /// Output files carry no ICC profile, so wide-gamut pixels (e.g. Display P3 photos)
 /// must be converted to sRGB or their colors would shift.
-fn convert_to_srgb(image: DynamicImage, source: &ColorProfile) -> DynamicImage {
+pub(crate) fn convert_to_srgb(image: DynamicImage, source: &ColorProfile) -> DynamicImage {
     // Decoders already expand CMYK to RGB, so only RGB profiles describe these pixels.
     if source.color_space != DataColorSpace::Rgb {
         return image;
@@ -176,6 +226,14 @@ fn flatten_to_rgb(image: &DynamicImage) -> image::RgbImage {
         let blend = |channel: u8| ((u16::from(channel) * u16::from(a) + 127) / 255) as u8;
         image::Rgb([blend(r), blend(g), blend(b)])
     })
+}
+
+pub(crate) fn eight_bits(image: &DynamicImage) -> DynamicImage {
+    if image.color().has_alpha() {
+        DynamicImage::ImageRgba8(image.to_rgba8())
+    } else {
+        DynamicImage::ImageRgb8(image.to_rgb8())
+    }
 }
 
 pub(crate) fn has_transparency(image: &DynamicImage) -> bool {
@@ -321,7 +379,8 @@ pub(crate) fn encode_image(
             Ok(bytes)
         }
         "webp" => {
-            let memory = webp::Encoder::from_image(image)
+            // The encoder refuses shades of gray and 16 bit colors.
+            let memory = webp::Encoder::from_image(&eight_bits(image))
                 .map_err(|e| format!("encodingFailed: {e}"))?
                 .encode(quality as f32);
             Ok(memory.to_vec())
@@ -570,33 +629,6 @@ pub(crate) async fn run_tool(
     tauri::async_runtime::spawn_blocking(move || save_output(&input, &output_dir, &tool(&input)?))
         .await
         .map_err(|e| format!("interrupted: {e}"))?
-}
-
-#[tauri::command]
-pub async fn convert_image(
-    app: AppHandle,
-    settings: State<'_, Mutex<SettingsStore>>,
-    input_path: String,
-    format: String,
-    quality: Option<u8>,
-) -> Result<ConversionResult, String> {
-    let extension = format.to_lowercase();
-    if !matches!(
-        extension.as_str(),
-        "jpg" | "jpeg" | "png" | "webp" | "avif" | "tiff"
-    ) {
-        return Err(format!("formatUnsupported: {extension}"));
-    }
-    run_tool(&app, &settings, input_path, move |input| {
-        let quality = quality
-            .unwrap_or(if extension == "avif" { 50 } else { 80 })
-            .clamp(1, 100);
-        Ok(ToolOutput {
-            bytes: encode_image(&decode_input(input)?, &extension, quality)?,
-            extension,
-        })
-    })
-    .await
 }
 
 const THUMBNAIL_SIZE: u32 = 400;

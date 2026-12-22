@@ -96,9 +96,9 @@ export const desktopApi = {
     return invoke('ensure_conversions_dir')
   },
 
-  async convertImage(filePath: string, format: string, quality: number): Promise<ConversionResult> {
+  async convertImage(filePath: string, format: string, quality: number, background: string): Promise<ConversionResult> {
     ensureDesktopRuntime()
-    return invoke('convert_image', { inputPath: filePath, format, quality })
+    return invoke('convert_image', { inputPath: filePath, format, quality, background })
   },
 
   /** Images and PDF files. Without `maxBytes` the given quality is used, otherwise the best one that fits. */
