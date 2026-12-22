@@ -4,7 +4,7 @@
 
 # Toolsy
 
-**Convert your images in a couple of clicks. Everything stays on your computer.**
+**Convert, compress and edit your images and PDFs. Everything stays on your computer.**
 
 [![Download](https://img.shields.io/github/v/release/K35P/toolsy?include_prereleases&label=download&color=12b886)](https://github.com/K35P/toolsy/releases/tag/continuous)
 [![License: MIT](https://img.shields.io/badge/License-MIT-0c0d10.svg)](LICENSE)
@@ -53,8 +53,6 @@ If macOS still blocks it:
 xattr -cr /Applications/Toolsy.app
 ```
 
-> **Status:** active development. Desktop shell is **Tauri 2** (Rust + system WebView). Packaging, multi-platform QA, and signing are still evolving.
-
 ---
 
 ## Features
@@ -99,11 +97,11 @@ App identifier: `com.k35p.toolsy`
 
 ## Project status
 
-Toolsy is **evolving**. Core product flows (convert, files, settings, window controls) run on Tauri. Still in progress:
+Toolsy is in active development, and every change to `main` is published as a new version. Known limits:
 
-- Full smoke QA on Windows, Linux, and Intel Mac hardware
-- Distributable installers, code signing, and notarization
-- More file tools
+- Installers are not signed with an Apple or Microsoft certificate yet, so macOS and Windows may warn you on first launch.
+- There is no installer for Intel Macs.
+- Windows and Linux get less manual testing than macOS: [reports are welcome](https://github.com/K35P/toolsy/issues).
 
 See [CHANGELOG.md](CHANGELOG.md) for recent changes.
 
@@ -149,8 +147,6 @@ Useful scripts:
 
 Build artifacts land under `src-tauri/target/release/bundle`.
 
-> Do not ship public binaries until you have smoke-tested the target OS and completed signing / notarization where required.
-
 ---
 
 ## Settings location
@@ -160,8 +156,6 @@ Build artifacts land under `src-tauri/target/release/bundle`.
 | macOS | `~/Library/Application Support/com.k35p.toolsy/settings.json` |
 | Windows | `%APPDATA%\com.k35p.toolsy\settings.json` |
 | Linux | `~/.local/share/com.k35p.toolsy/settings.json` |
-
-On first launch, if settings are missing, Toolsy may import a one-shot copy from a legacy Electron-era path (`Toolsy/settings.json` under the user config directory). The legacy file is not deleted.
 
 ---
 
@@ -176,8 +170,8 @@ Contributions are welcome. Please read **[CONTRIBUTING.md](CONTRIBUTING.md)** fo
 - Conversions and file listing run **locally** through Tauri commands with path checks scoped to the conversions folder.  
 - The only connection is to **GitHub**, to look for a new version when the app starts and once a day. No files or personal data are sent, and the check can be turned off in Settings.  
 - Updates are installed only if they are signed with the key of the project.  
-- External links from the UI are restricted (e.g. project GitHub URL only).  
-- Please report security-sensitive issues privately to the maintainer when possible, instead of opening a public issue with exploit details.
+- The app can open only one web page: this repository.  
+- Found a vulnerability? Report it privately, as explained in [SECURITY.md](SECURITY.md).
 
 ---
 
@@ -191,4 +185,6 @@ Released under the [MIT License](LICENSE).
 
 - Repository: [github.com/K35P/toolsy](https://github.com/K35P/toolsy)  
 - Changelog: [CHANGELOG.md](CHANGELOG.md)  
-- Contributing: [CONTRIBUTING.md](CONTRIBUTING.md)
+- Contributing: [CONTRIBUTING.md](CONTRIBUTING.md)  
+- Code of conduct: [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)  
+- Security: [SECURITY.md](SECURITY.md)
