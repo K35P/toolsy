@@ -1,6 +1,6 @@
 # Contributing to Toolsy
 
-Thanks for helping improve Toolsy. This guide covers how to report issues, propose changes, and open pull requests. By participating, you agree to keep discussions respectful and focused on the project.
+Thanks for helping improve Toolsy. This guide covers how to report issues, propose changes, and open pull requests. By participating, you agree to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ---
 
@@ -24,7 +24,7 @@ Thanks for helping improve Toolsy. This guide covers how to report issues, propo
 - **Feature ideas** — problem statement first; proposed UX second  
 - **Code** — bug fixes, docs, tests, and scoped features that match the roadmap  
 - **Documentation** — README, CONTRIBUTING, comments, and developer notes  
-- **QA** — smoke tests on Windows, Linux, or Intel Mac are especially valuable during the Tauri migration  
+- **QA** — smoke tests on Windows, Linux, or Intel Mac are especially valuable  
 
 ---
 
@@ -155,6 +155,8 @@ Manual smoke (short):
 
 ## Issue triage
 
+Report vulnerabilities privately, as explained in [SECURITY.md](SECURITY.md), and not in a public issue.
+
 When filing a bug, include:
 
 - OS and architecture (e.g. macOS 15 arm64, Windows 11 x64)  
@@ -163,7 +165,7 @@ When filing a bug, include:
 - Expected vs actual behavior  
 - Logs or screenshots if available  
 
-Label suggestions (maintainers may adjust): `bug`, `enhancement`, `docs`, `qa`, `migration`.
+Label suggestions (maintainers may adjust): `bug`, `enhancement`, `documentation`, `question`.
 
 ---
 
@@ -193,4 +195,4 @@ If you are unsure, open an issue and ask.
 
 By contributing, you agree that your contributions are licensed under the same [MIT License](LICENSE) that covers the project.
 
-Questions? Open a GitHub issue or discussion on the repository.
+Questions? Open a GitHub issue.
