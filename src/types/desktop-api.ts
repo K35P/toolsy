@@ -33,9 +33,12 @@ export type ResizeTarget =
 
 export type WatermarkSource = { kind: 'text'; text: string; dark: boolean } | { kind: 'logo'; path: string }
 
+export type HideStyle = 'solid' | 'pixels' | 'blur'
+
 export interface ImageEdits {
   rotation: number
   mirrored: boolean
+  hidden: (Crop & { style: HideStyle })[]
   crop: Crop
   /** Size, opacity and position go from 0 to 1. */
   watermark: { source: WatermarkSource; size: number; opacity: number; x: number; y: number } | null
