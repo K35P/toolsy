@@ -1,7 +1,7 @@
 import { createContext, useContext, useRef, useState, type ReactNode } from 'react'
 import { messages } from '@/i18n'
 import type { ConversionResult } from '@/types/desktop-api'
-import { errorMessage, fileExtension } from '@/utils/fileManager'
+import { errorMessage, fileExtension, fileName } from '@/utils/fileManager'
 
 export interface QueueItem<Options> {
   id: number
@@ -25,6 +25,11 @@ export interface ImageQueue<Options> {
   notice: string
   setNotice: (notice: string) => void
   addFiles: (paths: string[]) => void
+  /** Protected file waiting for its password. */
+  lockedFile: string | undefined
+  /** Returns the error to show, if any. */
+  unlock: (password: string) => Promise<string | null>
+  skipLocked: () => void
   removeItem: (id: number) => void
   clear: () => void
   run: () => Promise<void>
@@ -38,6 +43,8 @@ interface ToolDefinition<Options> {
   /** Guards against options saved by another version of the app. */
   isValid: (options: Options) => boolean
   isSameOutput: (a: Options, b: Options) => boolean
+  /** Checks a file before it is added. Rejects with `pdfProtected` when it needs a password. */
+  prepare?: (path: string, password?: string) => Promise<void>
   process: (path: string, options: Options) => Promise<ConversionResult>
 }
 
@@ -61,6 +68,7 @@ export function createImageQueue<Options>(definition: ToolDefinition<Options>) {
     const [options, setOptionsState] = useState(() => loadOptions(definition))
     const [progress, setProgress] = useState<ImageQueue<Options>['progress']>(null)
     const [notice, setNotice] = useState('')
+    const [locked, setLocked] = useState<string[]>([])
     const nextId = useRef(1)
     const removedIds = useRef(new Set<number>())
 
@@ -81,15 +89,49 @@ export function createImageQueue<Options>(definition: ToolDefinition<Options>) {
     const patch = (id: number, changes: Partial<QueueItem<Options>>) =>
       setItems((current) => current.map((item) => (item.id === id ? { ...item, ...changes } : item)))
 
-    const addFiles = (paths: string[]) => {
-      const supported = [...new Set(paths.filter(isSupported))]
-      const added = supported.map((path): QueueItem<Options> => ({ id: nextId.current++, path, status: 'ready' }))
+    const enqueue = (paths: string[]) => {
+      const added = paths.map((path): QueueItem<Options> => ({ id: nextId.current++, path, status: 'ready' }))
       setItems((current) => {
         const queued = new Set(current.map((item) => item.path))
         return [...current, ...added.filter((item) => !queued.has(item.path))]
       })
+    }
+
+    const addFiles = async (paths: string[]) => {
+      const supported = [...new Set(paths.filter(isSupported))]
       const rejected = paths.filter((path) => !isSupported(path)).length
-      setNotice(rejected === 0 ? '' : messages().common.ignored(rejected))
+      const problems = rejected === 0 ? [] : [messages().common.ignored(rejected)]
+      setNotice(problems.join('\n'))
+      const { prepare } = definition
+      if (!prepare) return enqueue(supported)
+
+      for (const path of supported) {
+        try {
+          await prepare(path)
+          enqueue([path])
+        } catch (error) {
+          if (error === 'pdfProtected') {
+            setLocked((current) => (current.includes(path) ? current : [...current, path]))
+            continue
+          }
+          problems.push(`${fileName(path)}: ${errorMessage(error, messages().errors.fileUnreadable)}`)
+          setNotice(problems.join('\n'))
+        }
+      }
+    }
+
+    const skipLocked = () => setLocked((current) => current.slice(1))
+
+    const unlock = async (password: string) => {
+      const [path] = locked
+      try {
+        await definition.prepare?.(path, password)
+        enqueue([path])
+        skipLocked()
+        return null
+      } catch (error) {
+        return errorMessage(error, messages().errors.fileUnreadable)
+      }
     }
 
     const removeItem = (id: number) => {
@@ -138,6 +180,9 @@ export function createImageQueue<Options>(definition: ToolDefinition<Options>) {
           notice,
           setNotice,
           addFiles,
+          lockedFile: locked[0],
+          unlock,
+          skipLocked,
           removeItem,
           clear,
           run,

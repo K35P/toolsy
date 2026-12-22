@@ -12,8 +12,8 @@ import { useResizeQueue } from '@/tools/resize'
 import { isPdf } from '@/utils/fileManager'
 
 /**
- * Accepts files dropped anywhere in the window. PDF files always go to their tool,
- * and pages that are not tools hand images to the converter.
+ * Accepts files dropped anywhere in the window. PDF files go to their tool, unless the
+ * current one accepts them, and pages that are not tools hand images to the converter.
  */
 export default function DropOverlay() {
   const t = useMessages()
@@ -28,11 +28,11 @@ export default function DropOverlay() {
   const [isDragging, setIsDragging] = useState(false)
 
   const handleDrop = (paths: string[]) => {
+    if (pathname === '/compress') return void compress.addFiles(paths)
     if (pathname === '/pdf' || paths.some(isPdf)) {
       void pdf.addFiles(paths)
       return void navigate('/pdf')
     }
-    if (pathname === '/compress') return compress.addFiles(paths)
     if (pathname === '/resize') return resize.addFiles(paths)
     if (pathname === '/edit') return edit.addFiles(paths)
     if (pathname === '/metadata') return metadata.addFiles(paths)

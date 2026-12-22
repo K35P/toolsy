@@ -101,10 +101,10 @@ export const desktopApi = {
     return invoke('convert_image', { inputPath: filePath, format, quality })
   },
 
-  /** Without `maxBytes` the given quality is used, otherwise the best one that fits. */
-  async compressImage(filePath: string, quality: number, maxBytes: number | null): Promise<ConversionResult> {
+  /** Images and PDF files. Without `maxBytes` the given quality is used, otherwise the best one that fits. */
+  async compressFile(filePath: string, quality: number, maxBytes: number | null): Promise<ConversionResult> {
     ensureDesktopRuntime()
-    return invoke('compress_image', { inputPath: filePath, quality, maxBytes })
+    return invoke('compress_file', { inputPath: filePath, quality, maxBytes })
   },
 
   async resizeImage(filePath: string, target: ResizeTarget): Promise<ConversionResult> {

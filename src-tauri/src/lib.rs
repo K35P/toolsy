@@ -4,6 +4,7 @@ mod edit;
 mod heic;
 mod metadata;
 mod pdf;
+mod pdf_compress;
 mod redact;
 mod resize;
 mod settings;
@@ -59,7 +60,7 @@ pub fn run() {
             commands::open_converted_file,
             commands::open_conversions_folder,
             commands::convert_image,
-            compress::compress_image,
+            compress::compress_file,
             resize::resize_image,
             edit::edit_preview,
             edit::watermark_preview,

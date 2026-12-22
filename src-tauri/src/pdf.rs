@@ -88,7 +88,7 @@ pub struct PdfCache {
 }
 
 impl PdfCache {
-    fn password(&self, path: &Path) -> Result<Option<String>, String> {
+    pub(crate) fn password(&self, path: &Path) -> Result<Option<String>, String> {
         let passwords = self.passwords.lock().map_err(|_| "interrupted")?;
         Ok(passwords.get(path).cloned())
     }
@@ -115,9 +115,7 @@ fn read_file(path: &Path) -> Result<Vec<u8>, String> {
     fs::read(path).map_err(|e| format!("fileUnreadable: {e}"))
 }
 
-fn open_for_rendering(path: &Path, password: Option<&str>) -> Result<Pdf, String> {
-    use hayro::hayro_syntax::LoadPdfError;
-
+pub(crate) fn open_for_rendering(path: &Path, password: Option<&str>) -> Result<Pdf, String> {
     let bytes = match password {
         None => read_file(path)?,
         // Decrypted by the other library, so that both accept the same passwords.
@@ -129,6 +127,12 @@ fn open_for_rendering(path: &Path, password: Option<&str>) -> Result<Pdf, String
             bytes
         }
     };
+    parse_for_rendering(bytes)
+}
+
+pub(crate) fn parse_for_rendering(bytes: Vec<u8>) -> Result<Pdf, String> {
+    use hayro::hayro_syntax::LoadPdfError;
+
     Pdf::new(bytes).map_err(|error| match error {
         LoadPdfError::Decryption(_) => PROTECTED.into(),
         LoadPdfError::Invalid => "pdfUnreadable".into(),
@@ -136,7 +140,7 @@ fn open_for_rendering(path: &Path, password: Option<&str>) -> Result<Pdf, String
 }
 
 /// Files that need a password are decrypted with the given one.
-fn open_for_editing(path: &Path, password: Option<&str>) -> Result<Document, String> {
+pub(crate) fn open_for_editing(path: &Path, password: Option<&str>) -> Result<Document, String> {
     let bytes = read_file(path)?;
     let unreadable = |error| format!("pdfUnreadable: {error}");
     let document = Document::load_mem(&bytes).map_err(unreadable)?;
@@ -156,7 +160,7 @@ fn open_for_editing(path: &Path, password: Option<&str>) -> Result<Document, Str
 }
 
 /// With AES-256. The same password opens the document and gives full control over it.
-fn protect(document: &mut Document, password: &str) -> Result<(), String> {
+pub(crate) fn protect(document: &mut Document, password: &str) -> Result<(), String> {
     let mut random = [0; 48];
     getrandom::fill(&mut random).map_err(|e| format!("pdfNotCreated: {e}"))?;
     let (key, id) = random.split_at(32);
@@ -236,7 +240,7 @@ pub async fn pdf_page_preview(
     .map(tauri::ipc::Response::new)
 }
 
-fn render_page(
+pub(crate) fn render_page(
     pdf: &Pdf,
     page: usize,
     scale: impl Fn(f32, f32) -> f32,
@@ -511,7 +515,7 @@ impl Assembler<'_> {
 }
 
 /// Follows references, without looping forever on damaged files.
-fn resolve<'a>(document: &'a Document, mut object: &'a Object) -> Option<&'a Object> {
+pub(crate) fn resolve<'a>(document: &'a Document, mut object: &'a Object) -> Option<&'a Object> {
     for _ in 0..32 {
         match object {
             Object::Reference(id) => object = document.objects.get(id)?,
