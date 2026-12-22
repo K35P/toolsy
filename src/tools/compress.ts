@@ -1,5 +1,5 @@
 import { desktopApi } from '@/api/desktop'
-import { RASTER_EXTENSIONS } from '@/utils/fileManager'
+import { isPdf, RASTER_EXTENSIONS } from '@/utils/fileManager'
 import { createImageQueue } from './createImageQueue'
 
 export interface CompressOptions {
@@ -10,8 +10,11 @@ export interface CompressOptions {
 
 export const { Provider: CompressProvider, useQueue: useCompressQueue } = createImageQueue<CompressOptions>({
   storageKey: 'toolsy-compression-options',
-  extensions: RASTER_EXTENSIONS,
+  extensions: [...RASTER_EXTENSIONS, 'pdf'],
   defaults: { mode: 'quality', quality: 70, maxKilobytes: 500 },
+  prepare: async (path, password) => {
+    if (isPdf(path)) await desktopApi.getPdfPageCount(path, password)
+  },
   isValid: ({ mode, quality, maxKilobytes }) =>
     mode === 'size'
       ? Number.isInteger(maxKilobytes) && maxKilobytes >= 1 && maxKilobytes <= 1_000_000
@@ -19,5 +22,5 @@ export const { Provider: CompressProvider, useQueue: useCompressQueue } = create
   isSameOutput: (a, b) =>
     a.mode === b.mode && (a.mode === 'size' ? a.maxKilobytes === b.maxKilobytes : a.quality === b.quality),
   process: (path, { mode, quality, maxKilobytes }) =>
-    desktopApi.compressImage(path, quality, mode === 'size' ? maxKilobytes * 1024 : null),
+    desktopApi.compressFile(path, quality, mode === 'size' ? maxKilobytes * 1024 : null),
 })

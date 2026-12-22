@@ -4,12 +4,12 @@ import ChoiceGroup from '@/components/ChoiceGroup'
 import DropZone from '@/components/DropZone'
 import PasswordField from '@/components/PasswordField'
 import RunButton from '@/components/RunButton'
+import UnlockDialog from '@/components/UnlockDialog'
 import { useMessages } from '@/i18n'
 import { usePdf, type PdfOptions } from '@/tools/pdf'
 import { errorMessage, IMAGE_EXTENSIONS } from '@/utils/fileManager'
 import { useShortcuts } from '@/utils/platform'
 import PageGrid from './PageGrid'
-import UnlockDialog from './UnlockDialog'
 
 export default function Pdf() {
   const t = useMessages()
@@ -159,7 +159,9 @@ export default function Pdf() {
           )}
         </section>
       </div>
-      {pdf.lockedFile && <UnlockDialog key={pdf.lockedFile} path={pdf.lockedFile} />}
+      {pdf.lockedFile && (
+        <UnlockDialog key={pdf.lockedFile} path={pdf.lockedFile} onUnlock={pdf.unlock} onSkip={pdf.skipLocked} />
+      )}
     </div>
   )
 }

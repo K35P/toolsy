@@ -267,19 +267,33 @@ fn encode_tiff_rgba(image: &DynamicImage) -> Result<Vec<u8>, String> {
     Ok(bytes.into_inner())
 }
 
-/// JPEG with the mozjpeg encoder, which gives smaller files at the same quality.
 fn encode_jpeg(image: &DynamicImage, quality: u8) -> Result<Vec<u8>, String> {
     let rgb = flatten_to_rgb(image);
+    encode_jpeg_pixels(rgb.as_raw(), 3, rgb.dimensions(), quality)
+}
+
+/// JPEG with the mozjpeg encoder, which gives smaller files at the same quality.
+/// Pixels have 3 channels, or 1 for shades of gray.
+pub(crate) fn encode_jpeg_pixels(
+    pixels: &[u8],
+    channels: usize,
+    (width, height): (u32, u32),
+    quality: u8,
+) -> Result<Vec<u8>, String> {
+    let colors = match channels {
+        1 => mozjpeg::ColorSpace::JCS_GRAYSCALE,
+        _ => mozjpeg::ColorSpace::JCS_RGB,
+    };
     // libjpeg reports its errors by unwinding.
     std::panic::catch_unwind(|| -> std::io::Result<Vec<u8>> {
-        let mut encoder = mozjpeg::Compress::new(mozjpeg::ColorSpace::JCS_RGB);
-        encoder.set_size(rgb.width() as usize, rgb.height() as usize);
+        let mut encoder = mozjpeg::Compress::new(colors);
+        encoder.set_size(width as usize, height as usize);
         encoder.set_quality(f32::from(quality));
-        if quality >= 90 {
+        if quality >= 90 && channels == 3 {
             encoder.set_chroma_sampling_pixel_sizes((1, 1), (1, 1));
         }
         let mut encoder = encoder.start_compress(Vec::new())?;
-        encoder.write_scanlines(rgb.as_raw())?;
+        encoder.write_scanlines(pixels)?;
         encoder.finish()
     })
     .map_err(|_| "encodingFailed".to_string())?

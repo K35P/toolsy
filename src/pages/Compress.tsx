@@ -9,6 +9,9 @@ const SIZE_PRESETS = [
   { value: '200', label: '200 KB' },
   { value: '500', label: '500 KB' },
   { value: '1024', label: '1 MB' },
+  { value: '2048', label: '2 MB' },
+  { value: '5120', label: '5 MB' },
+  { value: '10240', label: '10 MB' },
 ]
 
 export default function Compress() {
@@ -18,7 +21,7 @@ export default function Compress() {
   const preset = SIZE_PRESETS.find(({ value }) => Number(value) === options.maxKilobytes)
 
   return (
-    <ImageTool title={t.compress.title} action={t.compress.run} actionMany={t.compress.runMany} formats={['JPEG', 'HEIC', 'PNG', 'WebP', 'AVIF', 'TIFF']} queue={queue}>
+    <ImageTool title={t.compress.title} action={t.compress.run} actionMany={t.compress.runMany} formats={['JPEG', 'HEIC', 'PNG', 'WebP', 'AVIF', 'TIFF', 'PDF']} queue={queue}>
       <h2 className="mb-2.5 font-semibold">{t.compress.by}</h2>
       <ChoiceGroup
         name="compress-mode"

@@ -4,7 +4,7 @@ import { desktopApi } from '@/api/desktop'
 import Thumbnail from '@/components/Thumbnail'
 import { useMessages } from '@/i18n'
 import type { ImageQueue, QueueItem } from '@/tools/createImageQueue'
-import { errorMessage, fileExtension, fileName, formatFileSize } from '@/utils/fileManager'
+import { errorMessage, fileExtension, fileName, formatFileSize, isPdf } from '@/utils/fileManager'
 
 /** Size change in percent; negative when the new file is smaller. */
 const sizeChange = ({ result }: QueueItem<unknown>) =>
@@ -52,7 +52,7 @@ export default function FileList({ queue, onChoose, renderDetails }: FileListPro
   return (
     <section aria-label={t.queue.label} className="card flex min-h-0 flex-1 flex-col overflow-hidden">
       <div className="flex items-center gap-2 border-b border-line px-5 py-3">
-        <h2 className="flex-1 font-semibold">{t.common.imageCount(items.length)}</h2>
+        <h2 className="flex-1 font-semibold">{items.some((item) => isPdf(item.path)) ? t.common.fileCount(items.length) : t.common.imageCount(items.length)}</h2>
         <button onClick={clear} disabled={progress !== null} className="btn px-3 py-1.5 text-muted enabled:hover:text-ink">
           {t.common.clear}
         </button>

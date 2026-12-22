@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { desktopApi } from '@/api/desktop'
 import DropZone from '@/components/DropZone'
 import RunButton from '@/components/RunButton'
+import UnlockDialog from '@/components/UnlockDialog'
 import { useMessages } from '@/i18n'
 import type { ImageQueue, QueueItem } from '@/tools/createImageQueue'
 import { errorMessage, formatList } from '@/utils/fileManager'
@@ -24,7 +25,7 @@ interface ImageToolProps<Options> {
   children: ReactNode
 }
 
-/** Page layout shared by the tools that turn each image into one file. */
+/** Page layout shared by the tools that turn each file into another one. */
 export default function ImageTool<Options>({
   title,
   action,
@@ -37,9 +38,11 @@ export default function ImageTool<Options>({
   const t = useMessages()
   const { items, pending, progress, notice, setNotice, addFiles, run } = queue
 
+  const acceptsPdf = queue.extensions.includes('pdf')
+
   const chooseFiles = async () => {
     try {
-      const paths = await desktopApi.selectFiles(t.common.images, queue.extensions)
+      const paths = await desktopApi.selectFiles(acceptsPdf ? t.common.files : t.common.images, queue.extensions)
       if (paths.length > 0) addFiles(paths)
     } catch (error) {
       setNotice(errorMessage(error, t.failures.chooseFiles))
@@ -64,15 +67,15 @@ export default function ImageTool<Options>({
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           {items.length === 0 ? (
             <DropZone
-              title={t.common.dropImages}
+              title={acceptsPdf ? t.pdf.dropFiles : t.common.dropImages}
               subtitle={formatList(formats)}
-              cards={['JPG', 'WEBP', 'PNG']}
+              cards={['JPG', acceptsPdf ? 'PDF' : 'WEBP', 'PNG']}
               onChoose={chooseFiles}
             />
           ) : (
             <FileList queue={queue} onChoose={chooseFiles} renderDetails={renderDetails} />
           )}
-          {notice && <p role="alert" className="mt-3 px-1 text-danger">{notice}</p>}
+          {notice && <p role="alert" className="mt-3 whitespace-pre-line px-1 text-danger">{notice}</p>}
           {items.length === 0 && <RecentStrip onError={setNotice} />}
         </div>
 
@@ -89,6 +92,14 @@ export default function ImageTool<Options>({
           )}
         </section>
       </div>
+      {queue.lockedFile && (
+        <UnlockDialog
+          key={queue.lockedFile}
+          path={queue.lockedFile}
+          onUnlock={queue.unlock}
+          onSkip={queue.skipLocked}
+        />
+      )}
     </div>
   )
 }

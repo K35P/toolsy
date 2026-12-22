@@ -4,25 +4,43 @@ use crate::{
         ToolOutput,
     },
     metadata::{remove, Removal},
+    pdf::PdfCache,
+    pdf_compress,
     settings::SettingsStore,
 };
 use image::{codecs::webp::WebPDecoder, DynamicImage, GenericImageView};
-use std::{fs, io::Cursor, path::Path, sync::Mutex};
+use std::{
+    fs,
+    io::Cursor,
+    path::Path,
+    sync::{Arc, Mutex},
+};
 use tauri::{AppHandle, State};
 
 /// Halving the 1-100 quality range seven times is enough to reach every value.
 const MAX_SEARCH_STEPS: usize = 7;
 
+/// Images and PDF files.
 #[tauri::command]
-pub async fn compress_image(
+pub async fn compress_file(
     app: AppHandle,
     settings: State<'_, Mutex<SettingsStore>>,
+    cache: State<'_, Arc<PdfCache>>,
     input_path: String,
     quality: u8,
     max_bytes: Option<u64>,
 ) -> Result<ConversionResult, String> {
+    let cache = Arc::clone(&cache);
     run_tool(&app, &settings, input_path, move |input| {
-        compress(input, quality.clamp(1, 100), max_bytes)
+        let quality = quality.clamp(1, 100);
+        if lowercase_extension(input) == "pdf" {
+            let password = cache.password(input)?;
+            return Ok(ToolOutput {
+                bytes: pdf_compress::compress(input, password.as_deref(), quality, max_bytes)?,
+                extension: "pdf".into(),
+            });
+        }
+        compress(input, quality, max_bytes)
     })
     .await
 }

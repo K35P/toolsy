@@ -60,7 +60,7 @@ xattr -cr /Applications/Toolsy.app
 - **Five languages** (English, Italian, Spanish, French, German), and a **light and a dark theme**. Both follow your system, or your choice in Settings
 - **Batch conversion** to JPEG, PNG, WebP, AVIF and TIFF, by drag and drop or from the file dialog
 - **iPhone photos** (HEIC) in every tool, on macOS, Windows and Linux. HEIC can only be read: tools that keep the format save a JPEG
-- **Compression** in the same format, by quality or down to a maximum size (lossless PNG included)
+- **Compression** in the same format, by quality or down to a maximum size (lossless PNG included). In PDFs only the pictures are compressed: text, links, bookmarks and forms stay as they are
 - **Resizing** by pixels, percentage or ready-made social media sizes
 - **Editing**: crop, rotate, mirror, and add a text or logo watermark to one or many images
 - **Hiding details**: cover faces, plates, names or codes with a black box, pixels or a blur, before you share an image
@@ -78,7 +78,7 @@ xattr -cr /Applications/Toolsy.app
 
 | Direction | Formats |
 |-----------|---------|
-| **Input** | JPEG, PNG, WebP, AVIF, TIFF, HEIC, SVG (static), PDF (PDF tool only) |
+| **Input** | JPEG, PNG, WebP, AVIF, TIFF, HEIC, SVG (static), PDF (Compress and PDF tools) |
 | **Output** | JPEG, PNG, WebP, AVIF, TIFF, PDF |
 
 ---
