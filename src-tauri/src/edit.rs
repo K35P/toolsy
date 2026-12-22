@@ -1,6 +1,7 @@
 use crate::{
     commands::{decode_input, encode_image, kept_format, run_tool, ConversionResult, ToolOutput},
     compress::reject_animation,
+    redact::{redact, HiddenArea},
     resize::{scale, QUALITY},
     settings::SettingsStore,
 };
@@ -22,13 +23,14 @@ const MARK_PREVIEW_SIDE: f64 = 800.0;
 /// Space around the watermark, relative to the shorter side. The editor uses the same value.
 const MARGIN: f64 = 0.03;
 
-/// Applied in this order: rotation, mirroring, crop, watermark.
+/// Applied in this order: rotation, mirroring, hidden areas, crop, watermark.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Edits {
     /// Clockwise, in degrees.
     rotation: u32,
     mirrored: bool,
+    hidden: Vec<HiddenArea>,
     crop: Crop,
     watermark: Option<Watermark>,
 }
@@ -36,10 +38,10 @@ pub struct Edits {
 /// Relative to the size of the image: from 0 to 1.
 #[derive(Clone, Copy, Deserialize)]
 pub struct Crop {
-    x: f64,
-    y: f64,
-    width: f64,
-    height: f64,
+    pub x: f64,
+    pub y: f64,
+    pub width: f64,
+    pub height: f64,
 }
 
 #[derive(Deserialize)]
@@ -124,6 +126,7 @@ fn apply(image: DynamicImage, edits: &Edits) -> Result<DynamicImage, String> {
         _ => image,
     };
     let image = if edits.mirrored { image.fliph() } else { image };
+    let image = redact(image, &edits.hidden);
     let (x, y, width, height) = crop_pixels(image.dimensions(), edits.crop);
     let image = image.crop_imm(x, y, width, height);
     match &edits.watermark {
@@ -318,6 +321,7 @@ mod tests {
         let edits = Edits {
             rotation,
             mirrored,
+            hidden: Vec::new(),
             crop,
             watermark: None,
         };
@@ -343,6 +347,31 @@ mod tests {
         let cropped = edited(0, false, bottom_right);
         assert_eq!(cropped.dimensions(), (20, 10));
         assert!(cropped.pixels().all(|pixel| pixel.0 == [0, 0, 255]));
+    }
+
+    #[test]
+    fn hidden_areas_follow_the_rotation_and_come_before_the_crop() {
+        // Exactly what the editor sends.
+        let edits: Edits = serde_json::from_str(
+            r#"{
+                "rotation": 90,
+                "mirrored": false,
+                "hidden": [{ "x": 0, "y": 0, "width": 1, "height": 0.5, "style": "solid" }],
+                "crop": { "x": 0, "y": 0.25, "width": 1, "height": 0.5 },
+                "watermark": null
+            }"#,
+        )
+        .unwrap();
+        let image = apply(quarters(), &edits).unwrap().into_rgb8();
+        assert_eq!(image.dimensions(), (20, 20));
+        for (x, y, pixel) in image.enumerate_pixels() {
+            let expected = match (x < 10, y < 10) {
+                (_, true) => [0, 0, 0],
+                (true, false) => [0, 0, 255],
+                (false, false) => [0, 255, 0],
+            };
+            assert_eq!(pixel.0, expected, "{x} {y}");
+        }
     }
 
     #[test]
@@ -373,6 +402,7 @@ mod tests {
         let edits = Edits {
             rotation: 0,
             mirrored: false,
+            hidden: Vec::new(),
             crop: FULL,
             watermark: Some(Watermark {
                 source: MarkSource::Logo { path: path.clone() },
@@ -400,6 +430,7 @@ mod tests {
             let edits = Edits {
                 rotation: 0,
                 mirrored: false,
+                hidden: Vec::new(),
                 crop: FULL,
                 watermark: Some(Watermark {
                     source: MarkSource::Text {

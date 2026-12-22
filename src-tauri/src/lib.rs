@@ -4,6 +4,7 @@ mod edit;
 mod heic;
 mod metadata;
 mod pdf;
+mod redact;
 mod resize;
 mod settings;
 mod update;

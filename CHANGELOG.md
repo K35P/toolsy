@@ -14,6 +14,7 @@ There is no stable release yet. The [continuous build](https://github.com/K35P/t
 - **Compress**: makes images lighter in the same format, by quality or down to a maximum size. PNG files can also be compressed without any loss.
 - **Resize**: by pixels, percentage or ready-made sizes for social media, keeping the proportions or cutting the excess.
 - **Edit**: crops, rotates and mirrors images, and signs them with a text or logo watermark. The preview shows the final result.
+- **Hide details** in the editor: covers faces, plates, names or codes with a black box, large pixels or a blur. The original pixels are replaced, so they cannot be recovered by removing a layer.
 - **Metadata**: shows what photos reveal (location, date, camera, author) and removes all of it, or the location only, without compressing the image again. Works on HEIC photos too.
 - **PDF**: merges PDF files and images, and reorders, rotates, extracts or splits their pages, also into JPEG or PNG images.
 - **PDF passwords**: PDF files protected by a password can be opened by typing it, and saved without it. New PDF files can get a password, with AES-256 encryption.
