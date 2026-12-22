@@ -20,7 +20,7 @@ Convert, compress, resize and edit images, clean their metadata, and put PDF pag
 
 | Compress down to the size you need | Merge, reorder and split PDF pages |
 |:---:|:---:|
-| <img src=".github/assets/compress.webp" alt="Toolsy after compressing five images under 500 KB each" /> | <img src=".github/assets/pdf.webp" alt="PDF tool with the pages of a document and two pictures" /> |
+| <img src=".github/assets/compress.webp" alt="Toolsy after compressing five images and a PDF under 500 KB each" /> | <img src=".github/assets/pdf.webp" alt="PDF tool with the pages of a document and two pictures" /> |
 | **Crop, rotate and sign your images** | **See what a photo reveals, and remove it** |
 | <img src=".github/assets/edit.webp" alt="Image editor with a 16:9 crop and a text watermark" /> | <img src=".github/assets/metadata.webp" alt="Metadata of an iPhone photo, with its location, camera, date and author" /> |
 | **Drop images anywhere in the window** | **Browse what you created** |
@@ -63,7 +63,7 @@ xattr -cr /Applications/Toolsy.app
 - **Compression** in the same format, by quality or down to a maximum size (lossless PNG included). In PDFs only the pictures are compressed: text, links, bookmarks and forms stay as they are
 - **Resizing** by pixels, percentage or ready-made social media sizes
 - **Editing**: crop, rotate, mirror, and add a text or logo watermark to one or many images
-- **Hiding details**: cover faces, plates, names or codes with a black box, pixels or a blur, before you share an image
+- **Redaction**: cover faces, plates, names or codes with a black box, pixels or a blur, before you share an image
 - **Metadata**: see what a photo reveals (location, date, camera) and remove it with no quality loss, HEIC included
 - **PDF pages**: merge PDFs and images, reorder, rotate, extract, split, or export pages as images. Open protected files with their password, and set or remove one
 - **Size change at a glance** for every image, and one click to try another format or quality
