@@ -1,8 +1,15 @@
 import { language, messages } from '@/i18n'
 import type { ConvertedFileInfo } from '@/types/desktop-api'
 
-export const RASTER_EXTENSIONS = ['jpg', 'jpeg', 'png', 'webp', 'avif', 'tiff', 'tif', 'heic', 'heif', 'hif']
-export const IMAGE_EXTENSIONS = [...RASTER_EXTENSIONS, 'svg']
+/** Images that every tool can open. */
+export const RASTER_EXTENSIONS = ['jpg', 'jpeg', 'jfif', 'jpe', 'png', 'webp', 'avif', 'tiff', 'tif', 'heic', 'heif', 'hif']
+/** Images that can be converted, or put in a PDF. */
+export const IMAGE_EXTENSIONS = [
+  ...RASTER_EXTENSIONS,
+  ...['svg', 'svgz', 'gif', 'apng', 'bmp', 'dib', 'ico', 'jxl', 'psd', 'psb'],
+  ...['jp2', 'jpf', 'jpx', 'j2k', 'j2c', 'jpc', 'tga', 'qoi', 'dds', 'hdr', 'exr'],
+  ...['ppm', 'pgm', 'pbm', 'pnm', 'pam'],
+]
 
 export const fileName = (path: string) => path.split(/[\\/]/).pop() ?? path
 

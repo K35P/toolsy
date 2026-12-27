@@ -1,10 +1,13 @@
+mod animation;
 mod commands;
 mod compress;
+mod convert;
 mod edit;
 mod heic;
 mod metadata;
 mod pdf;
 mod pdf_compress;
+mod psd;
 mod redact;
 mod resize;
 mod settings;
@@ -59,7 +62,7 @@ pub fn run() {
             commands::open_path,
             commands::open_converted_file,
             commands::open_conversions_folder,
-            commands::convert_image,
+            convert::convert_image,
             compress::compress_file,
             resize::resize_image,
             edit::edit_preview,

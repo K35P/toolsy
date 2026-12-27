@@ -21,9 +21,15 @@ tauri-plugin-single-instance = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 dirs = "6"
-image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "avif", "avif-native", "tiff"] }
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "avif", "avif-native", "tiff", "gif", "bmp", "ico", "tga", "pnm", "qoi", "dds", "hdr", "exr"] }
+gif = "0.14"
+jxl-oxide = { version = "0.12", features = ["image"] }
+zune-jpegxl = "0.5"
+zune-core = "0.5"
+hayro-jpeg2000 = "0.6"
 moxcms = "0.8"
 webp = "0.3"
+libwebp-sys = "0.9"
 resvg = "0.45.1"
 tiff-core = "0.8.1"
 tiff-writer = { version = "0.8.1", default-features = false, features = ["jpeg"] }

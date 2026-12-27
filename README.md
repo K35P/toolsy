@@ -58,7 +58,10 @@ xattr -cr /Applications/Toolsy.app
 ## Features
 
 - **Five languages** (English, Italian, Spanish, French, German), and a **light and a dark theme**. Both follow your system, or your choice in Settings
-- **Batch conversion** to JPEG, PNG, WebP, AVIF and TIFF, by drag and drop or from the file dialog
+- **Batch conversion** from over 20 image formats to 12, by drag and drop or from the file dialog
+- **Animations** stay animated between GIF, WebP and animated PNG files (saved as GIF or WebP)
+- **Icons**: `.ico` files with every usual size, sharp even from a small SVG
+- **Background of your choice**, white or black, when a transparent image becomes a JPEG, BMP or PPM
 - **iPhone photos** (HEIC) in every tool, on macOS, Windows and Linux. HEIC can only be read: tools that keep the format save a JPEG
 - **Compression** in the same format, by quality or down to a maximum size (lossless PNG included). In PDFs only the pictures are compressed: text, links, bookmarks and forms stay as they are
 - **Resizing** by pixels, percentage or ready-made social media sizes
@@ -67,7 +70,7 @@ xattr -cr /Applications/Toolsy.app
 - **Metadata**: see what a photo reveals (location, date, camera) and remove it with no quality loss, HEIC included
 - **PDF pages**: merge PDFs and images, reorder, rotate, extract, split, or export pages as images. Open protected files with their password, and set or remove one
 - **Size change at a glance** for every image, and one click to try another format or quality
-- **Quality control** for JPEG, WebP, AVIF and TIFF (PNG and TIFF with transparency stay lossless)
+- **Quality control** for JPEG, WebP, AVIF and TIFF (TIFF with transparency and the other formats are lossless, GIF has up to 256 colors)
 - **SVG input**, rasterized locally (up to 100 megapixels)
 - **My Files**, a gallery to search, open and delete what you created
 - **Your own output folder** (default: `Desktop/Toolsy Conversions`)
@@ -78,8 +81,10 @@ xattr -cr /Applications/Toolsy.app
 
 | Direction | Formats |
 |-----------|---------|
-| **Input** | JPEG, PNG, WebP, AVIF, TIFF, HEIC, SVG (static), PDF (Compress and PDF tools) |
-| **Output** | JPEG, PNG, WebP, AVIF, TIFF, PDF |
+| **Input, every tool** | JPEG, PNG, WebP, AVIF, TIFF, HEIC |
+| **Input, Convert and PDF** | GIF, BMP, ICO, SVG (static), JPEG XL, JPEG 2000, PSD and PSB (the merged image), TGA, QOI, DDS (DXT1, DXT3, DXT5), HDR, OpenEXR, PPM, PGM, PBM, PAM |
+| **Input, Compress and PDF** | PDF |
+| **Output** | JPEG, PNG, WebP, AVIF, GIF, TIFF, JPEG XL (lossless), ICO, BMP, TGA, QOI, PPM, PDF |
 
 ---
 

@@ -69,7 +69,18 @@ fn compress(input: &Path, quality: u8, max_bytes: Option<u64>) -> Result<ToolOut
     let extension = lowercase_extension(input);
     if !matches!(
         extension.as_str(),
-        "jpg" | "jpeg" | "png" | "webp" | "avif" | "tif" | "tiff" | "heic" | "heif" | "hif"
+        "jpg"
+            | "jpeg"
+            | "jfif"
+            | "jpe"
+            | "png"
+            | "webp"
+            | "avif"
+            | "tif"
+            | "tiff"
+            | "heic"
+            | "heif"
+            | "hif"
     ) {
         return Err(format!("formatUnsupported: {extension}"));
     }
